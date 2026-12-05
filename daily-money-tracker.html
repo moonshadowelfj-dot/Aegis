@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Money Tracker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+color-scheme:dark;--bg:#000;--card:#0d0d0f;--ink:#f2f2f2;--mute:#8d8d97;--line:#242428;--pos:#3fe0a0;--neg:#ff6b5e;--acc:#4c7dff;--accbg:#101a33;--posbg:#0e2a20;--negbg:#2e1513}
+.tower{display:flex;gap:16px;align-items:flex-end;margin:4px 0 12px;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.stack{width:84px;min-height:150px;display:flex;flex-direction:column-reverse;justify-content:flex-start;border-bottom:3px solid var(--line);padding-bottom:3px;overflow:visible}
+.blk{height:16px;margin-top:3px;border-radius:3px;background:linear-gradient(180deg,#7da2ff,#3a63d8);box-shadow:0 0 10px rgba(76,125,255,.35);animation:build .55s cubic-bezier(.3,1.5,.5,1) both}
+.blk.fall{animation:fall .7s cubic-bezier(.55,0,1,.6) forwards;position:relative;z-index:2}
+@keyframes build{from{transform:translateY(-170px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fall{to{transform:translateY(170px) rotate(var(--r,20deg));opacity:0}}
+.tl b{display:block;font-size:1.15rem}.tl span{color:var(--mute);font-size:.85rem}
+.sg{margin:0 0 12px}.sg h3{margin:0 0 2px;font-size:.95rem}.sg .adv{margin-top:6px}.sg .adv:not(.ok):not(.save){background:var(--bg);border:1px solid var(--line)}
+#lf,#sf{align-items:center}label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;padding:7px 8px;border-top:1px solid var(--line);font-size:.92rem}
+.fr.now{background:var(--accbg);border-radius:8px;border-top-color:transparent}
+.fr small{color:var(--mute)}.fr>span:last-child{text-align:right}
+body{padding-left:60px}[hidden]{display:none!important}
+.rail{position:fixed;left:0;top:0;bottom:0;width:56px;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;padding:env(safe-area-inset-top,0px) 4px env(safe-area-inset-bottom,0px);z-index:20}
+.rail button{width:48px;padding:8px 2px;font-size:.72rem;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1}.rail button b{font-size:1.25rem}.rail button.on{background:var(--accbg);border-color:var(--acc)}
+.clk{font-size:2.8rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.hgwrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.stream{stroke:#f5c04a;stroke-width:1.6;stroke-dasharray:3 3;animation:flow .5s linear infinite}@keyframes flow{to{stroke-dashoffset:-6}}
+.bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--bg);border:1px solid var(--line);margin:10px 0 6px}.bar i{display:block;height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.85rem;color:var(--mute)}.leg span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--c);margin-right:5px}
+.alert{position:fixed;left:68px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:30;background:var(--card);border:2px solid var(--acc);border-radius:12px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.7)}
+.btn{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;color:var(--ink);text-decoration:none}
+@media (prefers-reduced-motion:reduce){.stream{animation:none}}
+.hg-idle{animation:flip 10s ease-in-out infinite}
+.hg-idle .top-sand{transform-origin:bottom;transform-box:fill-box;animation:emptyTop 10s linear infinite}
+.hg-idle .bottom-sand{transform-origin:bottom;transform-box:fill-box;animation:fillBottom 10s linear infinite}
+.hg-idle .sand-stream{animation:pour 10s linear infinite}
+.hourglass.done{animation:turn 1.2s ease-in-out forwards}
+@keyframes emptyTop{from{transform:scaleY(1)}to{transform:scaleY(0)}}
+@keyframes fillBottom{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes flip{0%,80%{transform:rotate(0deg)}100%{transform:rotate(180deg)}}
+@keyframes turn{to{transform:rotate(180deg)}}
+@keyframes pour{0%,95%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.hg-idle,.hg-idle *,.hourglass.done{animation:none!important}}
+.fh{margin:14px 0 2px;font-size:.95rem}
+.pots{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}
+.pot{text-align:center;font-size:.85rem;color:var(--mute)}.pot b{display:block;color:var(--ink);font-size:1.05rem}.pot svg{display:block;margin:0 auto 4px}
+.liq{transition:transform 1s cubic-bezier(.3,1.3,.5,1)}
+.drip{fill:var(--neg);animation:drip 1.5s ease-in infinite;transform-box:fill-box}
+@keyframes drip{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(34px);opacity:0}}
+.pop{animation:pop .8s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{from{transform:scale(.2) translateX(-70px);opacity:0}to{transform:none;opacity:1}}
+.rb{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}#pstat .adv,#remind .adv{margin-top:8px}#pf{margin-top:10px}
+@media (prefers-reduced-motion:reduce){.drip,.pop{animation:none}.drip{opacity:.8}.liq{transition:none}}
+details{margin-top:12px}summary{cursor:pointer;color:var(--mute)}
+.tower{display:block}.tl b{display:block}.tl{margin-bottom:8px}.tl .adv{margin-top:8px}
+.chart svg{width:100%;height:auto;display:block}
+.ln{fill:none;stroke:#7da2ff;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.go .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1s ease-out forwards}
+.go .ar{opacity:0;animation:fadein .6s .5s forwards}
+.go .pt{opacity:0;animation:fadein .3s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fadein{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.go .ln{animation:none;stroke-dashoffset:0}.go .ar,.go .pt{animation:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.blk,.blk.fall{animation:none}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*:before,*:after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:980px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:1.35rem;margin:0}h2{font-size:1.05rem;margin:0 0 10px}
+.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:14px}
+.bal{text-align:right}.bal b{font-size:1.7rem;display:block;line-height:1.1}.bal span{color:var(--mute);font-size:.85rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.nav .t{font-weight:700;flex:1;min-width:150px}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.x{padding:2px 8px;color:var(--mute)}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:12px;overflow-x:auto}
+.d{min-width:92px;text-align:left;padding:8px;border-radius:10px;display:block}
+.d.sel{border:2px solid var(--acc);background:var(--accbg)}
+.d.today .n{text-decoration:underline}
+.d .n{font-weight:700;display:block}.d small{color:var(--mute);display:block}
+.d .v{font-weight:700;display:block;margin-top:4px}.d .r{font-size:.78rem;color:var(--mute)}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sum div{background:var(--bg);border-radius:10px;padding:8px 10px}.sum span{display:block;color:var(--mute);font-size:.8rem}.sum b{font-size:1.05rem}
+form{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+form input[type=number]{width:110px}form input[type=text]{flex:1;min-width:120px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg label{padding:8px 12px;cursor:pointer}.seg input{position:absolute;opacity:0}
+.seg input:checked+span{font-weight:700}.seg label:has(input:checked.in){background:var(--posbg)}.seg label:has(input:checked.out){background:var(--negbg)}
+ul{list-style:none;margin:0;padding:0}
+li.row{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+li.row .g{flex:1}li.row small{color:var(--mute)}
+.empty{color:var(--mute);padding:6px 0}
+.adv{border-radius:10px;padding:9px 11px;margin-top:6px;font-size:.93rem}
+.adv.ok{background:var(--posbg)}.adv.save{background:var(--negbg)}.bufrow.hot{background:var(--negbg);outline:2px solid var(--neg);border-radius:10px;color:var(--neg)}
+.banner{padding:10px 12px;border-radius:10px;margin-bottom:10px;font-weight:600}
+@media(max-width:640px){.sum{grid-template-columns:repeat(2,1fr)}.days{grid-template-columns:repeat(7,92px)}}
+#tv>*:not(#t2){display:none!important}#t2 h3{margin:14px 0 6px}#t2 li.row{flex-wrap:wrap;gap:6px}
+</style>
+</head>
+<body>
+<nav class="rail" aria-label="Mode"><button data-mode="money" class="on"><b>£</b>Money</button><button data-mode="time"><b>⏱</b>Time</button></nav>
+<div id="al" class="alert" hidden role="alert"></div>
+<main>
+<div id="mv">
+<div class="top">
+  <h1>Daily money tracker</h1>
+  <div class="bal"><b id="bnow"></b><span id="bsub"></span></div>
+</div>
+
+<section class="card">
+  <div class="nav">
+    <button id="prev" aria-label="Previous week">‹ Prev</button>
+    <div class="t" id="wtitle"></div>
+    <button id="today">This week</button>
+    <button id="next" aria-label="Next week">Next ›</button>
+  </div>
+  <div class="days" id="days"></div>
+  <div class="sum" id="sum"></div>
+</section>
+
+<section class="card">
+  <h2 id="dtitle"></h2>
+  <form id="txf">
+    <div class="seg">
+      <label><input type="radio" name="type" value="in" class="in" checked><span>Money in</span></label>
+      <label><input type="radio" name="type" value="out" class="out"><span>Money out</span></label>
+    </div>
+    <input type="number" id="amt" step="0.01" min="0" placeholder="Amount £" required aria-label="Amount">
+    <input type="text" id="note" placeholder="What was it? (optional)" aria-label="Note">
+    <button class="p" type="submit">Add entry</button>
+  </form>
+  <ul id="txs"></ul>
+</section>
+
+<section class="card">
+  <h2>Upcoming payments</h2>
+  <form id="bf">
+    <input type="text" id="bname" placeholder="Payment name (e.g. Rent)" required aria-label="Payment name">
+    <input type="number" id="bamt" step="0.01" min="0" placeholder="Amount £" required aria-label="Payment amount">
+    <input type="date" id="bdate" required aria-label="Due date">
+    
+    <button class="p" type="submit">Add payment</button>
+  </form>
+  <div class="tower" aria-live="polite"><div class="tl" id="tl"></div><div class="chart" id="chart"></div></div>
+  <div class="sg" id="sg"></div>
+  <div id="fc"></div>
+</section>
+
+<section class="card">
+  <h2>Savings pot</h2>
+  <div id="remind"></div>
+  <div class="pots" id="pots"></div>
+  <div id="pstat"></div>
+  <form id="pf"><input type="number" id="potAmt" step="0.01" min="0.01" placeholder="Amount £" aria-label="Amount for pot"><button class="p" type="submit">Save to pot</button><button type="button" id="ptake">Take out</button></form>
+  <small style="color:var(--mute)">Money you save leaves your balance and sits in the pot. Take out puts it back.</small>
+</section>
+
+<section class="card">
+  <h2>Recurring money in and out</h2>
+  <form id="rf">
+    <input type="text" id="rname" placeholder="Name (e.g. Wage, Rent)" required aria-label="Recurring payment name">
+    <input type="number" id="ramt" step="0.01" min="0.01" placeholder="Amount £" required aria-label="Recurring amount">
+    <select id="rtype" aria-label="Money in or out"><option value="in">Money in</option><option value="out">Money out</option></select>
+    <select id="rfreq" aria-label="How often"><option value="m">Every month</option><option value="w">Every week</option></select>
+    <input type="date" id="rdate" required aria-label="First payment date">
+    <button class="p" type="submit">Add recurring entry</button>
+  </form>
+  <ul id="rl"></ul>
+  <small style="color:var(--mute)">These post to your balance automatically on each date and show on your daily cards. Future ones count in the forecast: recurring money in raises it, recurring money out lowers it.</small>
+</section>
+
+<section class="card">
+  <h2>Settings</h2>
+  <form id="sf"><label>Starting balance £ <input type="number" id="start" step="0.01" aria-label="Starting balance"></label><button type="submit">Save</button></form>
+  <form id="lf"><label>Max to spend per week £ <input type="number" id="limit" step="0.01" min="0" placeholder="Optional" aria-label="Weekly spending limit"></label><button type="submit">Set limit</button><button type="button" id="nolimit">Clear</button></form>
+  <form id="gf"><label>Green line (comfortable) £ <input type="number" id="gline" step="1" min="0" placeholder="Auto" aria-label="Green line amount"></label><label>Orange line (low) £ <input type="number" id="oline" step="1" min="0" placeholder="Auto" aria-label="Orange line amount"></label><button type="submit">Set lines</button><button type="button" id="gclear">Auto</button></form>
+  <h2 style="margin-top:14px">Move your data</h2>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" id="bshow">Get backup code</button><button type="button" id="bload">Load from code</button></div>
+  <textarea id="bk" rows="3" style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;color:var(--ink);font:12px monospace" placeholder="Press Get backup code to copy your data, or paste a code here and press Load from code" aria-label="Backup code"></textarea>
+  <div id="bmsg" style="color:var(--mute);font-size:.9rem;margin-bottom:8px"></div>
+  <small style="color:var(--mute)">The money you had before your first entry. Each day’s closing balance rolls into the next day, and each week into the next week. Data is saved in this browser only.</small>
+</section>
+</div>
+<div id="tv" hidden>
+<section class="card" id="t2"><div id="synbar2"></div><h2>3-day timer</h2><style>@keyframes wv{to{transform:translateX(-80px)}}@keyframes rk{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}@keyframes rkh{0%,100%{transform:rotate(-9deg) translateY(-2px)}50%{transform:rotate(9deg) translateY(3px)}}@keyframes unf{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes drp{from{transform:translateY(-40px);opacity:0}to{transform:translateY(0);opacity:1}}#ship .wv{animation:wv 8s linear infinite}#ship .wv2{animation:wv 5s linear infinite}#ship.rough .wv{animation-duration:2s}#ship.rough .wv2{animation-duration:1.3s}#ship #rk{transform-box:fill-box;transform-origin:center bottom;animation:rk 4s ease-in-out infinite}#ship.rough #rk{animation:rkh 1s ease-in-out infinite}#ship.rough #seabg{fill:#1b3f66}#ship.rough .wv path{fill:#27578a}#ship.rough .wv2 path{fill:#12304f}#ship .sail{transform-box:fill-box;transform-origin:bottom}#ship.unfurl .sail{animation:unf 3s ease-out}#ship .crate{opacity:0}#ship.arrive .crate{animation:drp .8s ease-in both}@media (prefers-reduced-motion:reduce){#ship *{animation:none!important}}
+@keyframes dive{0%{transform:translateY(0)}45%,55%{transform:translateY(136px)}100%{transform:translateY(0)}}@keyframes rope{0%{transform:scaleY(.04)}45%,55%{transform:scaleY(1)}100%{transform:scaleY(.04)}}@keyframes ldg{0%,55%{opacity:0}62%,100%{opacity:1}}@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+.gold .bk{animation:dive 6s ease-in-out infinite;animation-play-state:paused}.gold .rp{transform-box:fill-box;transform-origin:top;animation:rope 6s ease-in-out infinite;animation-play-state:paused}.gold .ld{opacity:0;animation:ldg 6s linear infinite;animation-play-state:paused}.gold .sh{animation:bob 3s ease-in-out infinite}.gold.work .bk,.gold.work .rp,.gold.work .ld{animation-play-state:running}.gold .pile{transition:transform 1s}
+@media (prefers-reduced-motion:reduce){.gold *{animation:none!important}}
+#ship #wxr{opacity:0;transition:opacity 2s}#ship #wxr line{stroke:#a9cdf0;stroke-width:1.3;stroke-linecap:round}
+#ship.l2 #wxr,#ship.l3 #wxr,#ship.l4 #wxr{opacity:.8;animation:rain .6s linear infinite}#ship.l4 #wxr{animation-duration:.3s}
+@keyframes rain{from{transform:translateY(-44px)}to{transform:translateY(0)}}
+#ship #wxl{opacity:0}#ship.l3 #wxl,#ship.l4 #wxl{animation:fl 4s infinite}#ship.l4 #wxl{animation-duration:2.2s}
+@keyframes fl{0%,88%,100%{opacity:0}90%{opacity:.95}92%{opacity:.1}94%{opacity:.9}}
+#ship #wxt{opacity:0;transition:opacity 2s}#ship.l4 #wxt,#ship.l5 #wxt{opacity:.9}
+#ship #wxt path{animation:sw 1.2s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:top center}
+@keyframes sw{from{transform:translateX(-5px) skewX(-4deg)}to{transform:translateX(5px) skewX(4deg)}}
+#ship.l3 #rk{animation:rkh .8s ease-in-out infinite}#ship.l4 #rk{animation:rkh .55s ease-in-out infinite}
+#ship.l3 #seabg,#ship.l4 #seabg,#ship.l5 #seabg{fill:#13304f}#ship.l3 .wv path,#ship.l4 .wv path{fill:#1d4a78}
+#ship.l5 #rk{animation:snk 5s ease-in forwards}@keyframes snk{from{transform:translateY(0) rotate(0)}to{transform:translateY(80px) rotate(28deg);opacity:0}}
+#ship #wxb{opacity:0}#ship.l5 #wxb{opacity:1}#ship #wxb circle{fill:none;stroke:#cfe6ff;stroke-width:1;animation:bub 2.4s ease-in infinite;transform-box:fill-box}@keyframes bub{from{transform:translateY(0);opacity:.9}to{transform:translateY(-34px);opacity:0}}
+@media (prefers-reduced-motion:reduce){#ship #wxr,#ship #wxt path,#ship #wxl,#ship #wxb circle{animation:none!important}}</style><svg id="ship" class="calm" viewBox="0 0 400 150" role="img" aria-label="Ship sailing" style="width:100%;max-width:560px;display:block;margin:6px 0"><rect x="0" y="0" width="400" height="92" fill="#10243a" opacity=".35"/><rect id="seabg" x="0" y="92" width="400" height="58" fill="#2a6fb0"/><g class="wv2"><path d="M40 104 q20 -8 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 v46 h-560z" fill="#1f5a94" opacity=".6"/></g><rect x="0" y="96" width="30" height="8" fill="#8a6a4a"/><rect x="352" y="96" width="48" height="8" fill="#8a6a4a"/><rect x="358" y="104" width="4" height="28" fill="#6b4f35"/><rect x="384" y="104" width="4" height="28" fill="#6b4f35"/><g class="crates"><rect class="crate" x="364" y="86" width="10" height="10" fill="#c98c3e" style="animation-delay:.1s"/><rect class="crate" x="376" y="86" width="10" height="10" fill="#d9a14f" style="animation-delay:.35s"/><rect class="crate" x="370" y="76" width="10" height="10" fill="#b57a30" style="animation-delay:.6s"/></g><g id="shp" transform="translate(22,0)"><g id="rk"><path d="M0 88 h56 l-8 14 h-40z" fill="#7a4b2a"/><rect x="27" y="40" width="2" height="48" fill="#5b3a21"/><path class="sail" d="M30 42 l22 40 h-22z" fill="#f3efe6"/><path class="sail" d="M26 46 l-18 36 h18z" fill="#e6e0d2"/></g></g><g class="wv"><path d="M0 100 q20 -8 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 v50 h-560z" fill="#3a86c8" opacity=".55"/></g><rect id="wxsky" x="0" y="0" width="400" height="150" fill="#05080f" style="opacity:0;transition:opacity 2s"/><g id="wxt"><path d="M285 0H375L345 22H355L335 44H345L328 66H332L326 94H324L322 66H316L312 44H322L304 22H314Z" fill="#3b4a5a"/><path d="M40 0H100L80 18H88L72 36H80L68 56H70L66 94H64L62 56H58L54 36H62L50 18H56Z" fill="#46586a"/></g><g id="wxr"></g><polygon id="wxl" points="212,0 196,40 208,40 198,80 228,30 214,30 226,0" fill="#fff6a8"/><g id="wxb"><circle cx="20" cy="100" r="3"/><circle cx="34" cy="108" r="2.2" style="animation-delay:.8s"/><circle cx="27" cy="112" r="2.6" style="animation-delay:1.5s"/></g><text id="crgt" x="200" y="20" text-anchor="middle" font-size="13" fill="currentColor"></text></svg><div id="lwb" style="display:none;padding:9px 11px;margin:6px 0;border-radius:10px;background:var(--negbg);font-size:.93rem"></div><div id="t2v" style="color:var(--mute);font-size:.9rem"></div><h3>Gold haul</h3><div id="t2gd"></div><div id="t2gt" style="color:var(--mute);font-size:.9rem"></div><div id="t2c"></div><div id="t2pt"></div><div id="t2nx"></div>
+<h3>Productivity</h3><div id="t2gl"></div><div id="t2b"></div>
+<h3>Projects</h3><div id="t2pl"></div>
+<form id="t2pf" style="display:grid;gap:8px"><input id="pn" placeholder="Project name" required><label>Start date (optional)<input id="ps" type="datetime-local"></label><label>End date (required)<input id="pe" type="datetime-local" required></label><label>Time it will take<input id="pm" type="number" min="0.1" step="any" required></label><label>It might take up to (optional, same unit)<input id="pw" type="number" min="0.1" step="any"></label><select id="pu" aria-label="Unit"><option value="h">hours</option><option value="m">minutes</option></select><input id="prw" placeholder="Reward for yourself (optional)" aria-label="Reward"><button class="p" type="submit">Add project</button></form>
+<h3>Tasks</h3><div id="t2up"></div>
+<form id="t2f" style="display:grid;gap:8px"><input id="t2n" placeholder="Task name" required><input id="t2m" type="number" min="1" placeholder="Minutes" required><select id="t2k" aria-label="Category"><option value="p">Productive</option><option value="s">Social</option></select><label>Start at (optional)<input id="t2a" type="datetime-local"></label><label>Finish by (optional)<input id="t2e" type="datetime-local"></label><input id="t2w" placeholder="Reward for yourself (optional)" aria-label="Reward"><label><input type="checkbox" id="t2s">Must start on time</label><button class="p" type="submit">Add task</button></form>
+<h3>Task list</h3><button type="button" id="t2u">Undo last action</button>
+<ul id="t2l"></ul>
+<h3>Sleep and settings</h3><p style="color:var(--mute);font-size:.9rem;margin:0 0 8px">These settings decide when the app asks about sleep, and how your score is worked out at the end of each 3-day timer.</p>
+<form id="t2g" style="display:grid;gap:8px"><label>Sleep timer starts by itself at this time (default 22:50) <input id="gb" type="time"></label><label>Sleep timer stops at this time (default 07:00). You are then asked how long you really slept <input id="gw" type="time"></label><label>Sleep target per night, in hours. Each full hour you sleep under this costs 1 point <input id="gt" type="number" min="1" max="12" step=".5"></label><label>Earn +3 points if your productive time is at least this % <input id="gh" type="number" min="0" max="100"></label><label>Lose 3 points if your productive time is this % or lower <input id="gl" type="number" min="0" max="100"></label><small style="color:var(--mute)">Between the two numbers you get 0 points. Sleep time isn't counted in this percentage.</small><label>Productive goal: hours per 3 days (sets the ship's ideal sailor and your project chances) <input id="gp" type="number" min="1" max="72" step=".5"></label><label><input type="checkbox" id="gc">Hourly check-ins: ask what I'm doing every hour, 06:00 to 20:00</label><button type="submit">Save settings</button></form></section>
+<section class="card">
+  <h2>Countdown</h2>
+  <div class="hgwrap">
+    <svg id="hg" class="hourglass hg-idle" viewBox="0 0 100 165" width="120" height="198" role="img" aria-label="Hourglass with sand pouring in"><defs><clipPath id="hgc"><path d="M20 35H80C80 65 58 77 55 95C58 113 80 125 80 155H20C20 125 42 113 45 95C42 77 20 65 20 35Z"/></clipPath></defs><g clip-path="url(#hgc)"><rect id="sandTop" class="top-sand" x="0" y="35" width="100" height="60" fill="#f5c04a"/><rect id="sandBot" class="bottom-sand" x="0" y="95" width="100" height="60" fill="#f5c04a"/></g><path d="M38 0H62L54 12H46Z" fill="var(--mute)"/><line id="s1" class="stream sand-stream" x1="50" y1="12" x2="50" y2="35"/><line id="s2" class="stream sand-stream" x1="50" y1="93" x2="50" y2="155"/><path d="M20 35H80C80 65 58 77 55 95C58 113 80 125 80 155H20C20 125 42 113 45 95C42 77 20 65 20 35Z" fill="none" stroke="var(--mute)" stroke-width="3"/><rect x="14" y="29" width="72" height="6" rx="3" fill="var(--mute)"/><rect x="14" y="155" width="72" height="6" rx="3" fill="var(--mute)"/></svg>
+    <div style="flex:1;min-width:210px">
+      <div class="clk" id="cd" style="font-size:1.9rem"></div>
+      <div id="cdsub" style="color:var(--mute);margin:4px 0"></div>
+      <div class="bar"><i id="gfill" style="width:0%;background:var(--acc)"></i></div>
+      <div id="gpct" style="color:var(--mute);font-size:.85rem"></div>
+    </div>
+  </div>
+  <form id="cdf" style="margin-top:12px"><input type="text" id="cdname" placeholder="Counting down to… (optional)" aria-label="Countdown name"><input type="datetime-local" id="cdend" required aria-label="Target date and time"><button class="p" type="submit">Set countdown</button><button type="button" id="cdclr">Clear</button></form>
+</section>
+<section class="card">
+  <h2>Tasks inside this time</h2>
+  <div id="plan"></div>
+  <form id="kf" style="margin-top:10px"><input type="text" id="kn" placeholder="Task" required aria-label="Task name"><input type="number" id="kv" min="0.01" step="any" value="1" style="width:80px" aria-label="Task time"><select id="ku" aria-label="Unit"><option value="m">minutes</option><option value="h">hours</option><option value="d">days</option></select><input type="datetime-local" id="kat" aria-label="Optional start date and time" title="Optional: when this task starts"><label style="display:inline-flex;gap:4px;align-items:center;font-size:12px"><input type="checkbox" id="kstr">Must start on time</label><button class="p" type="submit">Add task</button></form>
+  <label style="margin-top:10px">If a buffer box runs out, auto-start: <select id="autoSel" aria-label="Task to auto-start"></select></label>
+  <div id="lnk" style="color:var(--mute);font-size:.85rem;margin-top:8px"></div><div id="synbar" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--card);border-radius:10px;margin:8px 0 4px;font-size:.88rem"><span id="syndot" style="width:10px;height:10px;border-radius:50%;background:var(--mute);flex-shrink:0"></span><span id="syntxt" style="color:var(--mute)">Sync: checking…</span></div><div id="syn" style="display:none"></div>
+  <button type="button" id="unb" style="margin:8px 8px 8px 0">Undo last action</button><button type="button" id="tvb" class="p" style="margin:8px 0">Showing: all tasks (tap for Today)</button>
+<details id="wkd"><summary>Weekly summary</summary><div id="wk"></div></details>
+<ul id="kl"></ul>
+  <h2 style="margin-top:16px">Time wasted</h2>
+  <div id="wst"></div>
+  <label style="margin-top:10px">Remind me every <input type="number" id="kev" min="1" max="600" style="width:76px"> minutes about unplanned time</label>
+  <div class="rb"><button type="button" id="cdnot">Turn on notifications</button></div>
+  <div class="rb"><label><input type="checkbox" id="alm" checked>Soft rising notes at the start, 80 and 60% (1, 2, 3 times), gentle chimes at 40 and 20% (4, 5), then a 6-chime alarm at 0</label><button type="button" id="almt">Test alarm</button></div>
+  <small style="color:var(--mute)">Task timers must fit inside the countdown. Reminders and sounds work while this page is open.</small>
+</section>
+<section class="card"><h2>Tally</h2><div id="tally"></div></section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let S={start:0,tx:[],bills:[],rec:[],limit:null,green:null,orange:null,pot:0,skip:'',notified:''};
+try{const r=localStorage.getItem('fin-v1');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+let syncPush=()=>{},SYNC=null,LOADU=S._u||0,INITU=0;setTimeout(()=>{INITU=S._u||0},1500);const save=()=>{S._u=Date.now();try{localStorage.setItem('fin-v1',JSON.stringify(S))}catch(e){}syncPush()};
+const TM=()=>{if(!S.time)S.time={task:null,log:[],every:15,on:false,ev:[],fired:{},email:'',lead:10};return S.time};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const add=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const sunday=s=>add(s,-parse(s).getDay());
+const TODAY=iso(new Date());
+let weekStart=sunday(TODAY),sel=TODAY;
+const gbp=n=>'£'+Math.abs(n).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const sg=n=>(n>0.004?'+':n<-0.004?'−':'')+gbp(n);
+const cls=n=>n>0.004?'pos':n<-0.004?'neg':'';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const val=t=>t.type==='in'?t.amt:-t.amt;
+function stepD(r,k){if(r.freq==='w')return add(r.date,7*k);const p=parse(r.date),day=p.getDate();p.setDate(1);p.setMonth(p.getMonth()+k);const dim=new Date(p.getFullYear(),p.getMonth()+1,0).getDate();p.setDate(Math.min(day,dim));return iso(p)}
+const TX=()=>{const out=S.tx.slice(),end=add(TODAY,120);S.rec.forEach(r=>{for(let k=0;k<800;k++){const d=stepD(r,k);if(d>end)break;out.push({id:'r'+r.id+d,date:d,type:r.type||'out',amt:r.amt,note:r.name,rec:true})}});return out};
+const net=d=>TX().filter(t=>t.date===d).reduce((a,t)=>a+val(t),0);
+const before=d=>S.start+TX().filter(t=>t.date<d).reduce((a,t)=>a+val(t),0);
+const fmtD=(s,o)=>parse(s).toLocaleDateString('en-GB',o);
+
+function render(){
+  const bn=before(add(TODAY,1));
+  $('bnow').textContent=sg(bn).replace('+','');$('bnow').className=cls(bn);
+  $('bsub').textContent='Balance as of today';
+  $('wtitle').textContent=fmtD(weekStart,{day:'numeric',month:'short'})+' – '+fmtD(add(weekStart,6),{day:'numeric',month:'short',year:'numeric'})+' (Sun–Sat)';
+  let h='',wi=0,wo=0;
+  for(let i=0;i<7;i++){
+    const d=add(weekStart,i),n=net(d),close=before(add(d,1));
+    TX().filter(t=>t.date===d).forEach(t=>t.type==='in'?wi+=t.amt:wo+=t.amt);
+    h+='<button class="d'+(d===sel?' sel':'')+(d===TODAY?' today':'')+'" data-d="'+d+'"><span class="n">'+fmtD(d,{weekday:'short'})+'</span><small>'+fmtD(d,{day:'numeric',month:'short'})+'</small><span class="v '+cls(n)+'">'+(n===0?'£0.00':sg(n))+'</span><span class="r">Bal '+sg(close).replace('+','')+'</span></button>';
+  }
+  $('days').innerHTML=h;
+  const wn=wi-wo;
+  $('sum').innerHTML='<div><span>Week opening</span><b class="'+cls(before(weekStart))+'">'+sg(before(weekStart)).replace('+','')+'</b></div><div><span>In</span><b class="pos">'+gbp(wi)+'</b></div><div><span>Out</span><b class="neg">'+gbp(wo)+'</b></div><div><span>Week net → closing</span><b class="'+cls(wn)+'">'+sg(wn)+' → '+sg(before(add(weekStart,7))).replace('+','')+'</b></div>';
+  const dn=net(sel);
+  $('dtitle').innerHTML=fmtD(sel,{weekday:'long',day:'numeric',month:'long'})+' · day net <span class="'+cls(dn)+'">'+(dn===0?'£0.00':sg(dn))+'</span>';
+  const ts=TX().filter(t=>t.date===sel);
+  $('txs').innerHTML=ts.length?ts.map(t=>'<li class="row"><span class="g">'+esc(t.note||(t.type==='in'?'Money in':'Money out'))+'</span><b class="'+(t.type==='in'?'pos':'neg')+'">'+(t.type==='in'?'+':'−')+gbp(t.amt)+'</b>'+(t.rec?'<small>recurring</small>':'<button class="x" data-del="'+t.id+'" aria-label="Delete entry">✕</button>')+'</li>').join(''):'<li class="empty">Nothing logged for this day yet. Add money in or out above.</li>';
+  forecast();recList();pots();
+}
+
+function advise(bn,growth,rows){
+  let safe=Math.max(0,bn),days=7,bind=null;
+  rows.forEach(r=>{if(r.after<safe){safe=Math.max(0,r.after);days=r.days;bind=r}});
+  const ws=sunday(TODAY),we=add(ws,6);
+  const spent=S.tx.filter(t=>t.type==='out'&&!t.saving&&t.date>=ws&&t.date<=we).reduce((a,t)=>a+t.amt,0);
+  const pd=safe/Math.max(1,days);SAFEAMT=safe;
+  let h='<h3>Spending guide</h3>';
+  if(bn<=0.004)h+='<div class="adv save">Your balance is at or below zero. Avoid spending until money comes in.</div>';
+  else if(safe<=0.004&&bind)h+='<div class="adv save">Hold off spending. '+esc(bind.o.name)+' ('+gbp(bind.o.amt)+') is due '+fmtD(bind.o.date,{day:'numeric',month:'short'})+' and uses up what you have.</div>';
+  else h+='<div class="adv ok">You can spend up to <b>'+gbp(safe)+'</b> (about '+gbp(pd)+' a day over '+days+' days) without going negative'+(bind?', keeping enough for '+esc(bind.o.name):'')+'.</div>';
+  if(S.limit>0){const rem=S.limit-spent;
+    if(rem<=0.004)h+='<div class="adv save">You’ve hit your weekly limit of '+gbp(S.limit)+' (spent '+gbp(spent)+'). Don’t take out any more before Saturday.</div>';
+    else{const eff=Math.min(rem,safe);h+='<div class="adv '+(eff<rem?'save':'ok')+'">Weekly limit '+gbp(S.limit)+', spent '+gbp(spent)+'. Don’t take out more than <b>'+gbp(eff)+'</b> before Saturday'+(eff<rem?', because your balance and upcoming payments allow less than your limit':'')+'.</div>'}
+  }else h+='<div class="adv">No weekly limit set. Suggested cap: <b>'+gbp(Math.min(safe,pd*7))+'</b> a week. Set your own in Settings below.</div>';
+  $('sg').innerHTML=h;
+}
+function recList(){
+  $('rl').innerHTML=S.rec.length?S.rec.map(r=>{let k=0,d=stepD(r,0);while(d<=TODAY&&k<800)d=stepD(r,++k);return '<li class="row"><span class="g"><b>'+esc(r.name)+'</b> · '+(r.type==='in'?'<span class="pos">+':'<span class="neg">−')+gbp(r.amt)+'</span> '+(r.freq==='w'?'every week':'every month')+'<br><small>Next: '+fmtD(d,{weekday:'short',day:'numeric',month:'short'})+'</small></span><button class="x" data-rdel="'+r.id+'" aria-label="Remove recurring payment">✕</button></li>'}).join(''):'<li class="empty">No recurring payments yet. Add rent, subscriptions or anything that repeats.</li>';
+}
+let SAFEAMT=0,lastTy=66,p2on=false;
+const BODY='M20 30 Q12 58 22 84 Q50 94 78 84 Q88 58 80 30 Z';
+function potSvg(cid,ty,o){
+  const sz=o.ghost?96:112;
+  let s='<svg viewBox="0 0 100 100" width="'+sz+'" height="'+sz+'" role="img" aria-label="'+o.label+'"'+(o.pop?' class="pop"':'')+'><defs><clipPath id="'+cid+'"><path d="'+BODY+'"/></clipPath></defs>';
+  s+='<g clip-path="url(#'+cid+')"><rect class="liq" x="0" y="26" width="100" height="70" fill="#f5c04a" opacity="'+(o.ghost?0.55:1)+'" style="transform:translateY('+ty+'px)"/></g>';
+  s+='<path d="'+BODY+'" fill="none" stroke="var(--mute)" stroke-width="3"'+(o.ghost?' stroke-dasharray="5 4"':'')+'/><rect x="16" y="20" width="68" height="10" rx="5" fill="var(--card)" stroke="var(--mute)" stroke-width="3"/>';
+  if(o.leak)s+='<circle cx="17" cy="63" r="3.2" fill="var(--bg)" stroke="var(--neg)" stroke-width="1.6"/><circle class="drip" cx="13" cy="67" r="2.2"/><circle class="drip" style="animation-delay:.5s" cx="12" cy="67" r="1.8"/><circle class="drip" style="animation-delay:1s" cx="13.5" cy="67" r="2"/>';
+  if(o.text)s+='<text x="50" y="66" text-anchor="middle" font-size="16" font-weight="700" fill="var(--ink)">'+o.text+'</text>';
+  return s+'</svg>';
+}
+function pots(){
+  const ws=sunday(TODAY),wk=TX().filter(t=>!t.saving&&t.date>=ws&&t.date<=TODAY);
+  const inc=wk.filter(t=>t.type==='in').reduce((a,t)=>a+t.amt,0),out=wk.filter(t=>t.type==='out').reduce((a,t)=>a+t.amt,0);
+  const leak=out>inc+0.004,sur=inc-out,bn=before(add(TODAY,1));
+  const pot=Math.max(0,S.pot||0),goal=Math.max(50,Math.ceil((pot+1)/50)*50),ty=Math.round((1-Math.min(1,pot/goal))*66);
+  const sug=sur>0.004?Math.floor(Math.min(sur*0.2,Math.max(0,SAFEAMT))):0;
+  let h='<div class="pot">'+potSvg('pc1',lastTy,{leak:leak,label:'Savings pot'+(leak?' with a leak':'')})+'<b>'+gbp(pot)+'</b>saved · goal '+gbp(goal)+'</div>';
+  if(sug>=1){h+='<div class="pot">'+potSvg('pc2',40,{ghost:true,pop:!p2on,text:'£'+sug,label:'Suggested pot'})+'<b>Suggested '+gbp(sug)+'</b><button class="p" data-save="'+sug+'">Save '+gbp(sug)+'</button></div>';p2on=true}else p2on=false;
+  $('pots').innerHTML=h;
+  const liq=document.querySelector('#pots .liq');
+  if(liq)requestAnimationFrame(()=>requestAnimationFrame(()=>{liq.style.transform='translateY('+ty+'px)'}));
+  lastTy=ty;
+  $('pstat').innerHTML=leak?'<div class="adv save">Your pot has a leak: this week you’ve spent '+gbp(out)+' and earned '+gbp(inc)+'. Earn more than you spend to seal it.</div>':sur>0.004?(sug>=1?'<div class="adv ok">You’re ahead this week: earned '+gbp(inc)+', spent '+gbp(out)+'. A second pot appeared with an amount you could save.</div>':'<div class="adv ok">You’re ahead this week, but your upcoming payments need your balance, so hold off saving for now.</div>'):'<div class="adv">Log money in and out this week to see how your pot is doing.</div>';
+  const r=sug>=1?sug:(leak?1:2),can=bn>=r;
+  let rm;
+  if(S.skip===TODAY)rm='<div class="adv ok">Today’s reminder is done. A new one comes tomorrow.</div>';
+  else rm='<div class="adv"><div>'+(sug>=1?'Daily reminder: you’re ahead this week. Save '+gbp(r)+' today?':leak?'Daily reminder: spending is ahead of earning. Save a little if you can, even '+gbp(r)+'.':'Daily reminder: put a little aside today?')+'</div><div class="rb">'+(can?'<button class="p" data-save="'+r+'">Save '+gbp(r)+'</button>':'')+'<button data-skip="1">Not today</button>'+(('Notification' in window&&Notification.permission==='default')?'<button data-notif="1">Turn on notifications</button>':'')+'</div></div>';
+  $('remind').innerHTML=rm;
+  try{if('Notification' in window&&Notification.permission==='granted'&&S.skip!==TODAY&&S.notified!==TODAY){S.notified=TODAY;save();new Notification('Money tracker',{body:'Daily reminder: put a little aside today?'})}}catch(x){}
+}
+function toPot(a){if(!(a>0))return;if(a>before(add(TODAY,1))+0.004){$('pstat').innerHTML='<div class="adv save">Your balance is too low to put that much aside.</div>';return}
+  S.tx.push({id:Date.now()+Math.random(),date:TODAY,type:'out',amt:a,note:'Saved to pot',saving:true});S.pot=(S.pot||0)+a;S.skip=TODAY;save();render()}
+function fromPot(a){a=Math.min(a,S.pot||0);if(!(a>0))return;S.tx.push({id:Date.now()+Math.random(),date:TODAY,type:'in',amt:a,note:'Taken from pot',saving:true});S.pot=(S.pot||0)-a;save();render()}
+$('pf').onsubmit=e=>{e.preventDefault();const a=parseFloat($('potAmt').value);$('potAmt').value='';toPot(a)};
+$('ptake').onclick=()=>{const a=parseFloat($('potAmt').value);$('potAmt').value='';fromPot(a)};
+const potClick=e=>{const b=e.target.closest('[data-save],[data-skip],[data-notif]');if(!b)return;if(b.dataset.skip!==undefined){S.skip=TODAY;save();render()}else if(b.dataset.notif!==undefined){try{Notification.requestPermission().then(()=>render())}catch(x){}}else toPot(parseFloat(b.dataset.save))};
+$('remind').onclick=potClick;$('pots').onclick=potClick;
+let lastSig='';
+function chart(rows,tot){
+  const N=14,ds=[];for(let i=N-1;i>=0;i--)ds.push(add(TODAY,-i));
+  const bal=ds.map(d=>before(add(d,1))),chg=ds.map(d=>net(d));
+  const need30=rows.filter(r=>r.days<=30).reduce((a,r)=>a+r.o.amt,0);
+  const green=S.green>0?S.green:Math.max(100,Math.ceil(need30/50)*50);
+  const orange=S.orange>0?S.orange:Math.round(green/2);
+  const lo0=Math.min(0,...bal),hi0=Math.max(green,orange,...bal),rg=(hi0-lo0)||1;
+  const lo=lo0-rg*0.1,hi=hi0+rg*0.1;
+  const W=560,H=250,pl=62,pr=14,pt=14,pb=26,iw=W-pl-pr,ih=H-pt-pb;
+  const X=i=>pl+i*iw/(N-1),Y=v=>pt+(hi-v)/(hi-lo)*ih;
+  const line='M'+bal.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' L');
+  const area=line+' L'+X(N-1).toFixed(1)+','+Y(lo).toFixed(1)+' L'+X(0).toFixed(1)+','+Y(lo).toFixed(1)+' Z';
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Balance over the last 14 days with comfortable, low and zero lines">';
+  s+='<rect x="'+pl+'" y="'+Y(0).toFixed(1)+'" width="'+iw+'" height="'+Math.max(0,Y(lo)-Y(0)).toFixed(1)+'" fill="var(--negbg)" opacity=".7"/>';
+  ds.forEach((d,i)=>{if(parse(d).getDay()===0)s+='<line x1="'+X(i).toFixed(1)+'" x2="'+X(i).toFixed(1)+'" y1="'+pt+'" y2="'+(H-pb)+'" stroke="var(--line)"/>'});
+  [[green,'var(--pos)','Comfortable'],[orange,'#ff9f2e','Low'],[0,'var(--neg)','Zero: below is negative']].forEach(t=>{const y=Y(t[0]);
+    s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="'+t[1]+'" stroke-width="1.5" stroke-dasharray="6 4"/><text x="'+(pl-6)+'" y="'+(y+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="'+t[1]+'">£'+Math.round(t[0])+'</text><text x="'+(W-pr-4)+'" y="'+(y-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="'+t[1]+'">'+t[2]+'</text>'});
+  s+='<path class="ar" d="'+area+'" fill="rgba(76,125,255,.14)"/><path class="ln" pathLength="1" d="'+line+'"/>';
+  bal.forEach((v,i)=>{s+='<circle class="pt" style="animation-delay:'+(0.6+i*0.05).toFixed(2)+'s" cx="'+X(i).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="'+(i===N-1?5:3)+'" fill="'+(v<0?'var(--neg)':'#fff')+'"><title>'+fmtD(ds[i],{weekday:'short',day:'numeric',month:'short'})+': '+sg(v).replace('+','')+' ('+(Math.abs(chg[i])<0.005?'no change':sg(chg[i]))+')</title></circle>';
+    if((N-1-i)%2===0)s+='<text x="'+X(i).toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle" font-size="11" fill="var(--mute)">'+(i===N-1?'Today':fmtD(ds[i],{weekday:'short'}))+'</text>'});
+  s+='<text x="'+(X(N-1)-9).toFixed(1)+'" y="'+(Y(bal[N-1])-10).toFixed(1)+'" text-anchor="end" font-size="12" font-weight="700" fill="var(--ink)">'+sg(bal[N-1]).replace('+','')+'</text></svg>';
+  const sig=bal.map(v=>v.toFixed(2)).join()+'|'+green+'|'+orange,go=sig!==lastSig;lastSig=sig;
+  $('chart').className='chart'+(go?' go':'');$('chart').innerHTML=s;
+  const neg=rows.find(r=>r.after<0);let f;
+  if(neg)f='<div class="adv save">Forecast: '+esc(neg.o.name)+' on '+fmtD(neg.o.date,{weekday:'short',day:'numeric',month:'short'})+' could take you to '+sg(neg.after).replace('+','')+' unless you save.</div>';
+  else if(rows.length)f='<div class="adv ok">Forecast: no negative balance expected from your upcoming payments.</div>';
+  else f='<div class="adv">Add upcoming or recurring payments to get a forecast.</div>';
+  $('tl').innerHTML='<b class="'+cls(bal[N-1])+'">'+sg(bal[N-1]).replace('+','')+' today</b><span>'+sg(bal[N-1]-before(ds[0]))+' over the last '+N+' days'+(tot>0.004?' · save '+gbp(tot)+' more for upcoming payments':'')+'</span>'+f;
+}
+function forecast(){
+  const bn=before(add(TODAY,1));
+  const rec=S.tx.filter(t=>!t.saving&&t.date>add(TODAY,-14)&&t.date<=TODAY);
+  const avg=rec.length?rec.reduce((a,t)=>a+val(t),0)/14:0;
+  const growth=Math.max(avg,0);
+  let occ=[];
+  S.bills.forEach(b=>{
+    let d=b.date,n=0;
+    while(n<200&&diff(TODAY,d)<=90){
+      if(d>=TODAY)occ.push({id:b.id,name:b.name,amt:b.amt,date:d,rep:b.rep});
+      if(!b.rep)break;
+      if(b.rep==='w')d=add(d,7);else{const p=parse(d);p.setMonth(p.getMonth()+1);d=iso(p)}
+      n++;
+    }
+  });
+  const incs=[];
+  S.rec.forEach(r=>{for(let k=0;k<800;k++){const d=stepD(r,k);if(diff(TODAY,d)>90)break;if(d>TODAY){if(r.type==='in')incs.push({date:d,amt:r.amt});else occ.push({id:'r'+r.id,name:r.name,amt:r.amt,date:d,rep:r.freq})}}});
+  occ.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  if(!S.bills.length&&!S.rec.length){chart([],0);advise(bn,growth,[]);$('fc').innerHTML='<div class="empty">Add a payment you know is coming (rent, a bill, a trip) and I’ll work out whether you need to save for it.</div>';return}
+  if(!occ.length){chart([],0);advise(bn,growth,[]);$('fc').innerHTML='<div class="empty">No payments due in the next 90 days.</div>';return}
+  let cum=0,prev=0,perDay=0,out='';
+  const rows=occ.map(o=>{
+    const days=Math.max(1,diff(TODAY,o.date));cum+=o.amt;
+    const inc=incs.filter(x=>x.date<=o.date).reduce((a,x)=>a+x.amt,0),short=Math.max(0,cum-bn-growth*days-inc),share=Math.max(0,short-prev);prev=Math.max(prev,short);
+    const pd=share/days;perDay+=pd;
+    return{o,days,share,pd,after:bn+growth*days+incs.filter(x=>x.date<=o.date).reduce((a,x)=>a+x.amt,0)-cum};
+  });
+  const tot=rows.reduce((a,r)=>a+r.share,0);chart(rows,tot);advise(bn,growth,rows);
+  out+=tot>0.004?'<div class="banner adv save">You need to save about '+gbp(perDay)+' a day ('+gbp(perDay*7)+' a week) to cover everything coming up.</div>':'<div class="banner adv ok">You’re covered. Your balance and recent pace pay for everything due in the next 90 days.</div>';
+  const pay=d=>occ.filter(o=>o.date<=d).reduce((a,o)=>a+o.amt,0),inT=d=>incs.filter(x=>x.date<=d).reduce((a,x)=>a+x.amt,0);
+  const proj=d=>bn+growth*Math.max(0,diff(TODAY,d))+inT(d)-pay(d);
+  const dueOn=d=>occ.filter(o=>o.date===d),inOn=d=>incs.filter(x=>x.date===d).reduce((a,x)=>a+x.amt,0);
+  const bal=v=>'<b class="'+cls(v)+'">'+sg(v).replace('+','')+'</b>';
+  out+='<h3 class="fh">Weekly forecast</h3>';
+  for(let k=0;k<4;k++){const ws=add(sunday(TODAY),7*k),we=add(ws,6);let mn=Infinity;
+    for(let j=0;j<7;j++){const d=add(ws,j);if(d>=TODAY)mn=Math.min(mn,proj(d))}
+    const wo=occ.filter(x=>x.date>=ws&&x.date<=we).reduce((a,x)=>a+x.amt,0),wi=incs.filter(x=>x.date>=ws&&x.date<=we).reduce((a,x)=>a+x.amt,0);
+    out+='<div class="fr'+(k===0?' now':'')+'"><span><b>'+(k===0?'This week':k===1?'Next week':'In '+k+' weeks')+'</b> <small>'+fmtD(ws,{day:'numeric',month:'short'})+' – '+fmtD(we,{day:'numeric',month:'short'})+'</small></span><span><small>'+(wo?'Out <span class="neg">−'+gbp(wo)+'</span> ':'')+(wi?'In <span class="pos">+'+gbp(wi)+'</span>':'')+(!wo&&!wi?'Nothing due':'')+'</small></span><span>Ends '+bal(proj(we))+' '+(mn<-0.004?'<span class="neg">· save '+gbp(-mn)+'</span>':'<span class="pos">· covered</span>')+'</span></div>'}
+  out+='<h3 class="fh">Daily forecast</h3>';
+  for(let j=0;j<7;j++){const d=add(TODAY,j),du=dueOn(d),inn=inOn(d),p=proj(d);
+    out+='<div class="fr'+(j===0?' now':'')+'"><span><b>'+(j===0?'Today':fmtD(d,{weekday:'short'}))+'</b> <small>'+fmtD(d,{day:'numeric',month:'short'})+'</small></span><span><small>'+(du.length?du.map(x=>esc(x.name)+' <span class="neg">−'+gbp(x.amt)+'</span>').join(', '):'')+(inn?' <span class="pos">+'+gbp(inn)+' in</span>':'')+(!du.length&&!inn?'Nothing due':'')+'</small></span><span>'+bal(p)+(p<-0.004?' <span class="neg">· short</span>':'')+'</span></div>'}
+  if(S.bills.length)out+='<details><summary>Manage one-off payments ('+S.bills.length+')</summary><ul>'+S.bills.map(b=>'<li class="row"><span class="g">'+esc(b.name)+' <small>'+fmtD(b.date,{day:'numeric',month:'short'})+(b.rep?' · repeats':'')+'</small></span><b class="neg">−'+gbp(b.amt)+'</b><button class="x" data-bill="'+b.id+'" aria-label="Remove payment">✕</button></li>').join('')+'</ul></details>';
+  out+='<small style="color:var(--mute)">Based on your balance today'+(growth>0?' plus your recent average of '+sg(avg)+' a day (last 14 days)':'; recent income is not counted on')+'. Payments are checked in date order.</small>';
+  $('fc').innerHTML=out;
+}
+
+$('days').onclick=e=>{const b=e.target.closest('.d');if(b){sel=b.dataset.d;render()}};
+$('prev').onclick=()=>{weekStart=add(weekStart,-7);sel=weekStart;render()};
+$('next').onclick=()=>{weekStart=add(weekStart,7);sel=weekStart;render()};
+$('today').onclick=()=>{weekStart=sunday(TODAY);sel=TODAY;render()};
+$('txf').onsubmit=e=>{e.preventDefault();const a=parseFloat($('amt').value);if(!(a>0))return;
+  S.tx.push({id:Date.now()+Math.random(),date:sel,type:document.querySelector('input[name=type]:checked').value,amt:a,note:$('note').value.trim()});
+  $('amt').value='';$('note').value='';save();render()};
+$('txs').onclick=e=>{const b=e.target.closest('[data-del]');if(b){const t=S.tx.find(x=>String(x.id)===b.dataset.del);if(t&&t.saving)S.pot=Math.max(0,(S.pot||0)+(t.type==='out'?-t.amt:t.amt));S.tx=S.tx.filter(t=>String(t.id)!==b.dataset.del);save();render()}};
+$('bf').onsubmit=e=>{e.preventDefault();S.bills.push({id:Date.now()+Math.random(),name:$('bname').value.trim(),amt:parseFloat($('bamt').value),date:$('bdate').value,rep:''});
+  e.target.reset();save();render()};
+$('fc').onclick=e=>{const b=e.target.closest('[data-bill]');if(b){S.bills=S.bills.filter(x=>String(x.id)!==b.dataset.bill);save();render()}};
+$('sf').onsubmit=e=>{e.preventDefault();S.start=parseFloat($('start').value)||0;save();render()};
+$('start').value=S.start;$('limit').value=S.limit||'';
+$('lf').onsubmit=e=>{e.preventDefault();const v=parseFloat($('limit').value);S.limit=v>0?v:null;save();render()};
+$('nolimit').onclick=()=>{S.limit=null;$('limit').value='';save();render()};
+$('rf').onsubmit=e=>{e.preventDefault();S.rec.push({id:Date.now()+Math.floor(Math.random()*1000),name:$('rname').value.trim(),amt:parseFloat($('ramt').value),freq:$('rfreq').value,type:$('rtype').value,date:$('rdate').value});e.target.reset();$('rdate').value=TODAY;save();render()};
+$('rl').onclick=e=>{const b=e.target.closest('[data-rdel]');if(b){S.rec=S.rec.filter(x=>String(x.id)!==b.dataset.rdel);save();render()}};
+$('rdate').value=TODAY;
+$('bdate').value=TODAY;
+setInterval(()=>{if(iso(new Date())!==TODAY)location.reload()},60000);
+const pad=n=>String(n).padStart(2,'0'),PAL=['#4c7dff','#3fe0a0','#f5c04a','#c58bff','#5fd0e0'];
+const dur=ms=>{let m=Math.max(0,Math.floor(ms/60000));const d=Math.floor(m/1440);m%=1440;const h=Math.floor(m/60);m%=60;return [d?d+'d':'',h?h+'h':'',(m||(!d&&!h))?m+'m':''].filter(Boolean).join(' ')};
+const durS=ms=>dur(ms)+' '+Math.floor(ms/1000)%60+'s';
+const cdText=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/86400)+'d '+pad(Math.floor(s%86400/3600))+'h '+pad(Math.floor(s%3600/60))+'m '+pad(s%60)+'s'};
+const CD=()=>{if(!S.cd)S.cd={goal:null,tasks:[],every:10};return S.cd};
+const left=(t,now)=>t.run?Math.max(0,t.ms-(now-t.run)):t.ms;
+const over=(t,now)=>t.run?Math.max(0,now-t.run-t.ms):0,OV={};
+const tl=(t,now)=>{const o=over(t,now);if(o>0)return '+'+durS(o)+' over allowed';const l=left(t,now);if(t.run&&t.borrowed>0&&l<=2000)return '\u2212'+durS(t.borrowed)+' (from buffer)';return l<=0?'Done':(t.run?durS(l):dur(l))};
+const planSum=now=>CD().tasks.reduce((a,t)=>a+left(t,now),0);
+let lastRem=Date.now(),PEND=null,BUFNOW=0,TV=false,UNDO='',DR=null;const OD_NO_DATE=3*864e5,OD_WITH_DATE=864e5;
+function isOverdue(t,now){if(t.od)return true;if(t.done||t.buf)return false;const age=now-t.set;if(t.en&&now>t.en+OD_WITH_DATE)return true;if(!t.en&&age>OD_NO_DATE)return true;return false}
+function markOverdue(t,now){if(!t.od&&isOverdue(t,now)){t.od=now;return true}return false}
+const LOCK=18e5,canDel=(t,n)=>n-(t.set||t.id)<LOCK||left(t,n)<=0;
+const tallyInc=k=>{const C=CD();if(!C.tally)C.tally={};C.tally[k]=(C.tally[k]||0)+1;(C.log=C.log||[]).push({t:Date.now(),k:k})};
+function popupHTML(h){const a=$('al');a.innerHTML=h;a.hidden=false;beep();try{notify('Daily Planner',a.innerText.replace(/\s+/g,' ').slice(0,80),'popup')}catch(e){}}
+function bufLog(C,ms,now){const L=C.log=C.log||[],z=L[L.length-1];if(z&&z.k==='buf'&&now-z.t<6e4)z.v+=ms;else L.push({t:now,k:'buf',v:ms});if(L.length>3000)L.splice(0,L.length-3000)}
+function drain(now){const C=CD();let d=now-C.idleAt,box=null,used=0;C.idleAt=now;
+  for(const t of C.tasks){if(!t.buf||t.ms<=0||d<=0)continue;const x=Math.min(t.ms,d);t.ms-=x;d-=x;used+=x;if(t.ms<=0)box=t}
+  C.bufUsed=(C.bufUsed||0)+used;if(used>0)bufLog(C,used,now);return {box:box,rest:d,used:used}}
+const autoTask=()=>{const C=CD();return C.tasks.find(x=>String(x.id)===String(C.auto)&&!x.buf&&x.ms>0)||C.tasks.find(x=>!x.buf&&x.ms>0)};
+$('kl').addEventListener('click',e=>{const b=e.target.closest('[data-done]');if(!b)return;const C=CD(),now=Date.now(),t=C.tasks.find(x=>String(x.id)===b.dataset.done);if(!t||!t.run)return;UNDO=JSON.stringify(S.cd);
+  const l=left(t,now);t.run=null;t.ms=0;t.doneAt=now;if(!t.buf)tallyInc(t.borrowed>0?'overran':'ontime');
+  const bx=C.tasks.find(x=>x.buf&&x!==t);if(bx&&l>0){bx.ms+=l;C.bufAdded=(C.bufAdded||0)+l}
+  save();rt()});
+function setMode(m){S.mode=m;save();$('mv').hidden=m!=='money';$('tv').hidden=m!=='time';document.querySelectorAll('.rail button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));if(m==='time')rt()}
+document.querySelector('.rail').onclick=e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode)};
+function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);g.gain.value=.08;o.frequency.value=880;o.start();o.stop(c.currentTime+.25)}catch(e){}}
+let AC=null,alT=0;
+function aTone(f,t0,d,v,type){const c=AC,o=c.createOscillator(),g=c.createGain(),s=c.currentTime+t0;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(v,s+.02);g.gain.exponentialRampToValueAtTime(0.0001,s+d);o.connect(g);g.connect(c.destination);o.start(s);o.stop(s+d+.05)}
+function alarm(kind,force,n){if(!force&&CD().alarm===false)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const end=kind==='end',c=end?6:(n||1),rise=!end&&c<=3,gap=rise?.8:.45;for(let i=0;i<c;i++){if(rise){aTone(660,i*gap,.18,.12);aTone(880,i*gap+.22,.3,.12)}else aTone(880,i*gap,.4,.12)}if(navigator.vibrate){const v=[];for(let i=0;i<c;i++){v.push(rise?150:120);if(i<c-1)v.push(100)}navigator.vibrate(v)}}catch(e){}}
+const alFree=()=>$('al').hidden||(Date.now()-alT>3e4&&!$('al').querySelector('input,select,[data-sl],[data-slsave],[data-ck],[data-ckok],[data-rnok]'));
+function softPop(msg){alT=Date.now();const a=$('al');a.innerHTML='<div><b>'+msg+'</b></div><div class="rb"><button data-close="1">OK</button></div>';a.hidden=false}
+function notify(title,body,tag){try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body:body||'',tag:tag||''})}catch(e){}}
+function popup(msg){alT=Date.now();const a=$('al');a.innerHTML='<div><b>'+msg+'</b></div><div class="rb"><button data-close="1">OK</button></div>';a.hidden=false;beep();notify('Daily Planner',a.firstChild.textContent,'popup')}
+$('al').onclick=e=>{const b=e.target.closest('[data-buf]');if(b&&PEND){const p=PEND;PEND=null;$('al').hidden=true;if(addTask(p.name,p.ms,b.dataset.buf==='1',p.meta))$('kf').reset();return}if(e.target.closest('[data-close]')){PEND=null;$('al').hidden=true}};
+function addTask(name,ms,buf,meta){const C=CD(),g=C.goal,now=Date.now();
+  if(!g){popup('Set your countdown date first so I can check that tasks fit.');return false}
+  const rem=g.end-now,sum=planSum(now);
+  if(sum+ms>rem+1000){popup('That doesn\u2019t add up. You have '+dur(rem)+' left and your tasks already use '+dur(sum)+'. Adding '+esc(name)+' ('+dur(ms)+') would be '+dur(sum+ms-rem)+' too much. Shorten it or free up time.');return false}
+  C.tasks.push({id:Date.now()+Math.floor(Math.random()*999),name:name,ms:ms,run:null,buf:!!buf,set:now,at:(meta&&meta.at)||null,strict:!!(meta&&meta.at&&meta.strict)});if(buf)C.bufAdded=(C.bufAdded||0)+ms;save();rt();
+  const un=rem-planSum(now);if(un>60000)popup('Task added. You still have '+dur(un)+' left unplanned.');
+  return true}
+function rt(){const C=CD(),now=Date.now();
+  $('autoSel').innerHTML='<option value="">First unfinished task</option>'+C.tasks.filter(t=>!t.buf&&t.ms>0).map(t=>'<option value="'+t.id+'"'+(String(C.auto)===String(t.id)?' selected':'')+'>'+esc(t.name)+'</option>').join('');
+  C.tasks.forEach(t=>{markOverdue(t,now)});
+  $('kl').innerHTML=C.tasks.length?C.tasks.filter(t=>!TV||t.run||t.buf||!t.at||new Date(t.at).toDateString()===new Date(now).toDateString()).map(t=>'<li class="row'+(t.buf?' bufrow'+(now-BUFNOW<3000?' hot':''):'')+'" data-id="'+t.id+'"><span class="hd" style="cursor:grab;touch-action:none;padding:0 8px;color:var(--mute)" aria-label="Drag to reorder">\u22ee\u22ee</span><span class="g"'+(left(t,now)<=0&&!t.run?' style="text-decoration:line-through;color:var(--mute)"':'')+'>'+esc(t.name)+(t.buf?' <small style="color:var(--acc)">buffer</small>':'')+(t.at?' <small style="color:'+(t.missed?'var(--neg)':'var(--acc)')+'">'+new Date(t.at).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(t.strict?' \u00b7 fixed':'')+(t.missed?' \u00b7 missed':'')+'</small>':'')+'</span><b data-left="'+t.id+'">'+tl(t,now)+'</b><button class="x" data-run="'+t.id+'">'+(t.run?(over(t,now)>0?'Stop':'Pause'):'Start')+'</button>'+(t.run&&over(t,now)<=0?'<button class="x" data-done="'+t.id+'">Done</button>':'')+'<button class="x" data-kedit="'+t.id+'" aria-label="Edit task">\u270e</button><button class="x" data-kdel="'+t.id+'" aria-label="Delete task"'+(canDel(t,now)?'':' title="Locked: can only be deleted within 30 min of being set or finished" style="opacity:.45"')+'>'+(canDel(t,now)?'\u2715':'\uD83D\uDD12')+'</button></li>').join(''):'<li class="empty">No tasks yet. Add one and give it a timer.</li>';
+  tick()}
+function hg(e,rem){const s=$('hg'),t=$('sandTop'),b=$('sandBot'),d=$('s1').style,d2=$('s2').style;if(e===null){s.classList.add('hg-idle');s.classList.remove('done');t.setAttribute('y',35);t.setAttribute('height',60);b.setAttribute('y',95);b.setAttribute('height',60);d.display=d2.display='';return}
+  s.classList.remove('hg-idle');s.classList.toggle('done',rem<=0);t.setAttribute('y',(35+60*e).toFixed(2));t.setAttribute('height',(60*(1-e)+1).toFixed(2));b.setAttribute('y',(155-60*e).toFixed(2));b.setAttribute('height',(60*e+1).toFixed(2));d.display=d2.display=rem>0?'':'none'}
+function tick(){
+  const now=Date.now(),C=CD(),g=C.goal;let r=1,e=0,rem=0;
+  if(g){rem=Math.max(0,g.end-now);e=Math.min(1,Math.max(0,(now-g.start)/Math.max(1,g.end-g.start)));r=1-e;
+    $('cd').textContent=rem>0?cdText(rem):'Time\u2019s up';
+    $('cdsub').textContent=(g.name?g.name+' \u00b7 ':'')+new Date(g.end).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    $('gfill').style.width=(e*100).toFixed(2)+'%';$('gpct').textContent=(e*100).toFixed(1)+'% of the time has passed';hg(e,rem);
+  }else{$('cd').textContent='No countdown set';$('cdsub').textContent='Pick a date and time below.';$('gfill').style.width='0%';$('gpct').textContent='';hg(null,0)}
+  $('s1').setAttribute('y2',95-60*r);$('s2').setAttribute('y2',155-60*e);
+  C.tasks.forEach(t=>{if(t.run&&!t.began)t.began=t.run;if(t.strict&&t.at&&!t.warned&&!t.began&&t.ms>0&&t.at>now&&t.at-now<6e5){t.warned=true;popup('Starting soon: '+esc(t.name)+' is set for '+new Date(t.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' (about '+Math.max(1,Math.round((t.at-now)/6e4))+' min). Start it on time to avoid a missed deadline.');save()}});
+  C.tasks.forEach(t=>{if(t.run&&!t.began)t.began=t.run;if(t.strict&&t.at&&!t.missed&&!t.began&&t.ms>0&&now>t.at){t.missed=true;C.dl=(C.dl||0)-1;(C.log=C.log||[]).push({t:now,k:'missed'});popup('Deadline not met: '+esc(t.name)+' was set to start at '+new Date(t.at).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'})+' and has not started. Tally \u22121.');save();rt()}});
+  C.tasks.forEach(t=>{if(!t.run||t.buf){if(!t.run)t.ring=0;return}const l=left(t,now);if(!t.len||l>t.len)t.len=l;const p=t.len>0?l/t.len*100:0;if(t.cs===undefined)t.cs=0;if(l>0){let k=-1;while(t.cs<=4&&p<=100-20*t.cs+1e-6){k=t.cs;t.cs++}if(k>=0){alarm('chime',false,k+1);if(k>0)softPop(esc(t.name)+': '+(100-20*k)+'% of the time left.')}}if(l<=0&&(!t.ring||now-t.ring>=5000)){if(!t.ring&&over(t,now)<=0)softPop(esc(t.name)+': time is up. Press Done when you finish.');t.ring=now;alarm('end')}});
+  C.tasks.forEach(t=>{if(!t.run||!t.buf||over(t,now)<=0)return;C.bufUsed=(C.bufUsed||0)+t.ms;bufLog(C,t.ms,now);t.run=null;t.ms=0;const nx=autoTask();if(nx){nx.run=now;tallyInc('auto');popup('Your buffer box finished and counted as buffer used, not wasted. Auto-started: '+esc(nx.name)+'.')}else popup('Your buffer box finished and counted as buffer used, not wasted.');save();rt()});
+  C.tasks.forEach(t=>{if(!t.run||t.buf)return;const o=over(t,now);if(o<=0)return;const bl=C.tasks.reduce((a,x)=>a+(x.buf?Math.max(0,x.ms):0),0);if(bl<=0)return;const x=Math.min(o,bl);let d=x;for(const b of C.tasks){if(!b.buf||b.ms<=0||d<=0)continue;const y=Math.min(b.ms,d);b.ms-=y;d-=y}t.ms+=x;BUFNOW=now;t.borrowed=(t.borrowed||0)+x;C.bufUsed=(C.bufUsed||0)+x;bufLog(C,x,now);save()});
+  C.tasks.forEach(t=>{if(t.run&&over(t,now)>0){const k=OV[t.id];if(!k||now-k>=3e5){OV[t.id]=now;popup(esc(t.name)+(k?': still over by '+dur(over(t,now))+'. Press Stop when you finish.':': your time is up and time wasted has started counting. Press Stop when you finish.'));if(!k)rt()}}});
+  document.querySelectorAll('[data-left]').forEach(el=>{const t=C.tasks.find(x=>String(x.id)===el.dataset.left);if(t){el.textContent=tl(t,now);el.style.color=over(t,now)>0?'var(--neg)':''}});
+  const running=C.tasks.some(t=>t.run);if(C.tasks.some(t=>t.run&&t.buf))BUFNOW=now;
+  if(running){if(C.idleAt){drain(now);if(!C.epFail)tallyInc('passed');C.epFail=false;C.idleAt=null;save()}C.ever=true}
+  else if(C.ever&&g&&rem>0&&(C.bufAdded||0)>0&&C.tasks.some(t=>!t.buf&&t.ms>0)){
+    if(!C.idleAt){C.idleAt=now;C.epFail=false}
+    const r=drain(now),bl=C.tasks.filter(t=>t.buf).reduce((a,t)=>a+t.ms,0),nx=autoTask();if(r.used>0)BUFNOW=now;
+    if((r.box||bl<=0)&&nx){nx.run=now;tallyInc('auto');
+      if(bl<=0){if(!C.epFail){C.epFail=true;tallyInc('failed')}popup('Time management failed: all your buffer time is used up. Auto-started: '+esc(nx.name)+'.')}
+      else popup('A buffer box finished. Auto-started: '+esc(nx.name)+'.');
+      save();rt()}
+    else if(r.used)save();
+  }
+  const sum=planSum(now),un=rem-sum;let h;
+  if(!g)h='<div class="adv">Set a countdown first, then plan your tasks inside it.</div>';
+  else{const den=Math.max(rem,sum,1);h='<div class="bar">'+C.tasks.map((t,i)=>{const l=left(t,now);return l>0?'<i style="width:'+(l/den*100).toFixed(2)+'%;background:'+PAL[i%PAL.length]+'"></i>':''}).join('')+'</div>'+(un>60000?'<div class="adv" style="border:1px solid #ff9f2e">'+dur(un)+' of your '+dur(rem)+' is still unplanned.</div>':un<-60000?'<div class="adv save">Your tasks add up to '+dur(-un)+' more than the time left.</div>':'<div class="adv ok">Fully planned: your tasks fill the time left.</div>')}
+  $('plan').innerHTML=(now-BUFNOW<3000?'<div class="adv save" role="alert">\u26a0 Buffer time is being used and counts as unproductive time. '+dur(C.tasks.reduce((a,x)=>a+(x.buf?Math.max(0,x.ms):0),0))+' of buffer left.</div>':'')+h;
+  document.querySelectorAll('#kl li.bufrow').forEach(li=>li.classList.toggle('hot',now-BUFNOW<3000));
+  const wr=C.tasks.map(t=>[t,(t.wasted||0)+over(t,now)]).filter(x=>x[1]>=1000),wt=wr.reduce((a,x)=>a+x[1],0)+(C.gone||0);
+  $('wst').innerHTML=wt>=1000?(wr.length?'<ul>'+wr.map(x=>'<li class="row"><span class="g">'+esc(x[0].name)+'</span><b class="neg">'+(x[1]/36e5).toFixed(2)+' hrs</b></li>').join('')+'</ul>':'')+'<div class="adv save">Total time wasted: <b>'+(wt/36e5).toFixed(2)+' hrs</b> ('+dur(wt)+')</div>':'<div class="empty">Nothing wasted yet. If a task timer runs out and you don\u2019t stop it, the overrun counts here.</div>';
+  const TL=C.tally||{},P=TL.passed||0,F=TL.failed||0,AU=TL.auto||0,OK=TL.ontime||0,OR=TL.overran||0,pc=(a,b)=>b?Math.round(a/b*100)+'%':'\u2013',np=C.tasks.filter(t=>!t.buf).length+(C.goneN||0),den=P+F+OK+OR,sc=den?Math.round((P+OK)/den*100):null,bu=C.bufUsed||0,pb=Math.max(0,(C.bufAdded||0)-bu),m0=new Date(now).setHours(0,0,0,0),tw=(C.log||[]).filter(l=>(l.k==='wasted'||l.k==='buf')&&l.t>=m0).reduce((a,l)=>a+l.v,0)+C.tasks.reduce((a,t)=>a+(t.run?over(t,now):0),0);
+  $('tally').innerHTML='<ul>'+
+    '<li class="row"><span class="g">\u2705 Focus Checks Passed / Failed</span><b>'+P+' / '+F+' \u00b7 '+pc(P,P+F)+'</b></li>'+
+    '<li class="row"><span class="g">\u26a1 Started on Time</span><b>'+AU+'</b></li>'+
+    '<li class="row"><span class="g">\u274c Deadlines Missed</span><b>'+(C.dl||0)+'</b></li>'+
+    '<li class="row"><span class="g">\u23f1\ufe0f Finished on Time / Overran</span><b>'+OK+' / '+OR+' \u00b7 '+pc(OK,OK+OR)+'</b></li>'+
+    '<li class="row"><span class="g">\ud83d\udccb Tasks Completed</span><b>'+(OK+OR)+' of '+np+' \u00b7 '+pc(OK+OR,np)+'</b></li>'+
+    '<li class="row"><span class="g">\ud83c\udfaf Productive Buffer Use</span><b>'+dur(pb)+' of '+dur(C.bufAdded||0)+' \u00b7 '+pc(pb,C.bufAdded||0)+'</b></li>'+
+    '<li class="row"><span class="g">\u23f3 Unproductive Time Today</span><b>'+dur(tw)+' \u00b7 '+pc(tw,Math.max(1,now-Math.max(m0,g?g.start:0)))+'</b></li>'+
+    '<li class="row"><span class="g">\ud83d\udcc9 Total Time Lost</span><b>'+(g?pc(wt+bu,Math.max(1,g.end-g.start)):'\u2013')+'</b></li></ul>'+
+    '<div class="adv'+(sc===null?'':sc>=70?' ok':' save')+'">\ud83c\udfc6 Time Management Score: <b>'+(sc===null?'\u2013':sc+'%')+'</b> <small>(focus checks passed + tasks finished on time, out of all checks)</small></div>';
+  {const L=C.log||[],rows=[],tot=[0,0,0,0];for(let i=6;i>=0;i--){const d=new Date(now-i*864e5),dk=d.toDateString(),f=k=>L.filter(l=>l.k===k&&new Date(l.t).toDateString()===dk),c=[f('ontime').length,f('overran').length,f('missed').length,f('wasted').concat(f('buf')).reduce((a,l)=>a+l.v,0)];c.forEach((v,j)=>{tot[j]+=v});rows.push('<tr><td>'+d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric'})+'</td><td>'+c[0]+'</td><td>'+c[1]+'</td><td>'+c[2]+'</td><td>'+dur(c[3])+'</td></tr>')}$('wk').innerHTML='<div style="overflow-x:auto"><table style="width:100%;text-align:left"><tr><th>Day</th><th>On time</th><th>Overran</th><th>Missed</th><th>Unproductive</th></tr>'+rows.join('')+'<tr><th>Week</th><th>'+tot[0]+'</th><th>'+tot[1]+'</th><th>'+tot[2]+'</th><th>'+dur(tot[3])+'</th></tr></table></div>'}
+  if(g&&rem>0&&now-lastRem>=C.every*60000){lastRem=now;
+    if(un>60000)popup('Reminder: you still have '+dur(un)+' unplanned out of '+dur(rem)+'.');
+    else if(un<-60000)popup('Your tasks add up to '+dur(-un)+' more than the time left. Shorten or drop a task.')}
+}
+$('cdf').onsubmit=e=>{e.preventDefault();const end=new Date($('cdend').value).getTime(),now=Date.now();
+  if(!(end>now)){popup('Pick a date and time in the future.');return}
+  CD().goal={name:$('cdname').value.trim(),start:now,end:end};save();rt();
+  const over=planSum(now)-(end-now);if(over>60000)popup('Heads up: your tasks add up to '+dur(over)+' more than the time to this date. Shorten some.')};
+$('cdclr').onclick=()=>{CD().goal=null;save();rt()};
+$('kf').onsubmit=e=>{e.preventDefault();const v=parseFloat($('kv').value),u={m:6e4,h:36e5,d:864e5}[$('ku').value];if(!(v>0))return;const nm=$('kn').value.trim(),ms=v*u,g0=CD().goal,n0=Date.now();if(!nm)return;const atv=$('kat').value,meta={at:atv?new Date(atv).getTime():null,strict:$('kstr').checked};if(!g0||planSum(n0)+ms>g0.end-n0+1000){addTask(nm,ms,false,meta);return}PEND={name:nm,ms:ms,meta:meta};popupHTML('<div><b>Should this count as buffer time?</b></div><div style="color:var(--mute);margin:6px 0">Buffer time runs by itself whenever no timer is running, so a forgotten pause doesn\u2019t break your plan.</div><div class="rb"><button class="p" data-buf="1">Yes, count as buffer</button><button data-buf="0">No</button><button data-close="1">Cancel</button></div>')};
+$('kl').onclick=e=>{const C=CD(),now=Date.now(),b=e.target.closest('[data-run],[data-kdel]');if(!b)return;UNDO=JSON.stringify(S.cd);
+  if(b.dataset.kdel){const d=C.tasks.find(t=>String(t.id)===b.dataset.kdel);if(d&&!canDel(d,now)){popup('Locked: '+esc(d.name)+' can only be deleted within 30 min of being set or finished.');rt();return}if(d){C.gone=(C.gone||0)+(d.wasted||0)+over(d,now);C.goneN=(C.goneN||0)+1}C.tasks=C.tasks.filter(t=>String(t.id)!==b.dataset.kdel)}
+  else{const t=C.tasks.find(x=>String(x.id)===b.dataset.run);if(t){if(t.run){const o=over(t,now);if(o>0){t.wasted=(t.wasted||0)+o;(C.log=C.log||[]).push({t:now,k:'wasted',v:o});t.ms=0;t.doneAt=now;if(!t.buf)tallyInc('overran')}else t.ms=left(t,now);t.run=null}else if(left(t,now)>0){C.tasks.forEach(x=>{if(x.run){const o=over(x,now);if(o>0){x.wasted=(x.wasted||0)+o;x.ms=0;if(!x.buf)tallyInc('overran')}else x.ms=left(x,now);x.run=null}});t.run=now}}}
+  save();rt()};
+$('kev').onchange=()=>{CD().every=Math.max(1,parseInt($('kev').value)||10);lastRem=Date.now();save()};
+$('cdnot').onclick=async()=>{try{const r=await Notification.requestPermission();$('cdnot').textContent=r==='granted'?'Notifications on \u2714':'Permission denied \u2014 check browser settings';if(r==='granted')notify('Daily Planner','Notifications are on. You will be alerted for check-ins, bedtime, timer warnings and task completions.','test')}catch(e){$('cdnot').textContent='Not supported on this browser'}};
+$('alm').checked=CD().alarm!==false;$('alm').onchange=()=>{CD().alarm=$('alm').checked;save()};$('almt').onclick=()=>{alarm('chime',true,2);setTimeout(()=>alarm('chime',true,4),2600);setTimeout(()=>alarm('end',true),6000)};
+$('kev').value=CD().every;$('autoSel').onchange=()=>{CD().auto=$('autoSel').value;save()};
+if(CD().goal){const d=new Date(CD().goal.end);$('cdname').value=CD().goal.name||'';$('cdend').value=iso(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
+
+const D3=3*864e5,HR=36e5,ANCH=new Date(2026,10,23,12,0,0).getTime(),f2=x=>new Date(x).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),q2=x=>String(x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const T2=()=>{if(!S.t2)S.t2={a:ANCH,tasks:[],acc:{p:0,u:0,z:0},cy:-1,pts:0,hi:60,lo:30,bed:'22:50',wake:'07:00',tg:8,ci:true,hours:[],pend:null,ck:0,sl:null,slq:0,slm:[],res:[]};return S.t2};
+let U2='';const snap=()=>{U2=JSON.stringify(T2().tasks)};
+const hm=(x,b)=>{const a=x.split(':').map(Number),d=new Date(b);d.setHours(a[0],a[1],0,0);return d.getTime()};
+const PR=()=>{const t=S.t2||(S.t2={a:new Date().setHours(12,0,0,0),tasks:[],acc:{p:0,u:0,z:0},life:{p:0,u:0,z:0},cy:-1,pts:0,hi:60,lo:30,bed:'22:50',wake:'07:00',tg:8,ci:true,hours:[],pend:null,ck:0,sl:null,slq:0,slm:[],res:[],lws:0});return t.pr||(t.pr=[])};
+const GR=[[96,'SSS','#f5c04a','Perfect run. So far ahead this is almost guaranteed.'],[90,'SS','#f5c04a','Excellent. Well ahead of where you need to be.'],[80,'S','#f5c04a','Great pace. Very likely to finish on time.'],[70,'A','var(--pos)','Good progress. On course — keep it steady.'],[60,'B','var(--pos)','Decent pace but needs to stay consistent.'],[50,'C','#ff9f2e','Borderline. Slightly behind — pick up the pace soon.'],[40,'D','#ff9f2e','Behind schedule. Needs a significant push.'],[30,'E','var(--neg)','Seriously behind. Very hard to recover without a big effort.'],[0,'F','var(--neg)','At current pace this will not be finished on time.']],grade=c=>GR.find(g=>c>=g[0]),dayK=t=>iso(new Date(t));
+function pInfo(p,now){const R=Math.max(0,p.E-p.L),span=Math.max(1,p.end-p.start),left=p.end-now,tl=Math.max(0,Math.min(100,left/span*100));let c;
+  if(R<=0)c=100;else if(left<=0)c=0;else{const Rw=Math.max(R,(p.W||p.E*1.25)-p.L),D=Math.max(left/864e5,1/24),c0=(T2().pg||16)*HR/3,el=Math.max(0,(now-p.start)/864e5),pe=(p.L+c0)/(el+1),cap=pe/(Rw/D),x=Math.pow(cap,3);c=100*x/(1+x)}
+  c=Math.max(0,Math.min(100,c));return{c:c,g:grade(c),tl:tl,R:R}}
+function projGen(T,now){const pr=PR();if(!pr.length)return;const k=dayK(now);let ch=0;
+  pr.forEach(p=>{if(p.done||p.over)return;
+    if(p.E-p.L<=0){p.done=1;ch=1;T.tasks.forEach(t=>{t.lps=(t.lps||[]).filter(x=>x!==p.id)});T.tasks=T.tasks.filter(t=>t.pid!==p.id);popup('Project complete: '+q2(p.name)+'. Well done.'+(p.rw?' Your reward: '+q2(p.rw)+'.':''));return}
+    if(now>=p.end){p.over=1;ch=1;T.tasks.forEach(t=>{t.lps=(t.lps||[]).filter(x=>x!==p.id)});T.tasks=T.tasks.filter(t=>t.pid!==p.id);softPop('Project deadline passed: '+q2(p.name)+' still had '+dur(p.E-p.L)+' to go.');return}
+    if(now<p.start||p.gen===k)return;
+    const R=p.E-p.L,Dc=Math.max(1,diff(k,dayK(p.end))+1),tg=Math.max(6e4,R/Dc),pt=p.gen?p.tgt:0,did=p.gen?p.L-p.Ls:0;let wasRun=0;
+    if(p.gen){(p.h=p.h||[]).push({d:p.gen,t:pt,v:did});if(p.h.length>60)p.h.shift();const o=T.tasks.find(t=>t.pid===p.id&&t.day===p.gen);wasRun=o&&o.run?1:0;T.tasks=T.tasks.filter(t=>!(t.pid===p.id&&t.day===p.gen))}
+    p.gen=k;p.Ls=p.L;p.tgt=tg;
+    T.tasks.push({id:Date.now()+Math.floor(Math.random()*999),name:'Project: '+p.name+' (today)',cat:'p',len:tg,sp:0,run:wasRun,set:now,at:null,strict:false,miss:0,done:0,en:null,pid:p.id,day:k});
+    ch=1;if(pt)softPop(q2(p.name)+': yesterday you did '+dur(did)+' of '+dur(pt)+'. Today\u2019s target is '+dur(tg)+(tg>pt+6e4?' (raised).':tg<pt-6e4?' (lowered).':'.'))});
+  if(ch){save();t2rl();t2prl()}}
+function t2prl(){const pr=PR();$('t2pl').innerHTML=pr.length?pr.map(p=>'<div class="row" style="flex-wrap:wrap;gap:6px 10px"><span data-pg="'+p.id+'" style="font-weight:800;font-size:1.4rem;min-width:52px;text-align:center"></span><span class="g"><b>'+q2(p.name)+'</b>'+(p.rw?' <small style="color:var(--acc)">\uD83C\uDF81 '+q2(p.rw)+'</small>':'')+'<br><small data-pi="'+p.id+'" style="color:var(--mute)"></small><br><small data-pgd="'+p.id+'" style="font-style:italic;font-size:.85rem"></small></span><button data-plink="'+p.id+'">Link task</button><button data-plog="'+p.id+'">Log time</button><button data-pdel="'+p.id+'" aria-label="Delete project">\u2715</button></div>').join(''):'<div style="color:var(--mute)">No projects yet. Add one below and a task is created for you every day.</div>'}
+const WXH=72e5,WXN=['Calm seas','Choppy seas','Rain','Thunderstorm','Tornado storm','The ship has sunk'],wxLv=T=>Math.min(5,Math.floor((T.wx||0)/WXH)),wxCls=T=>{const l=wxLv(T);return l?'rough l'+l:'calm'};
+function wxAdd(T,ak,dt){if(ak==='u')T.wx=Math.min(6*WXH,(T.wx||0)+dt);else if(ak==='p')T.wx=Math.max(0,(T.wx||0)-dt)}
+function wxInit(){let s='';for(let y=-44,r=0;y<150;y+=22,r++)for(let x=0;x<=410;x+=18){const o=r%2?9:0;s+='<line x1="'+(x+o)+'" y1="'+y+'" x2="'+(x+o-4)+'" y2="'+(y+10)+'"/>'}$('wxr').innerHTML=s}
+function wxApply(T,x){const l=wxLv(T);$('wxsky').style.opacity=[0,0,.25,.45,.62,.7][l];$('wxb').setAttribute('transform','translate('+x.toFixed(1)+',0)')}
+function wxTxt(T,now,run){const l=wxLv(T),into=(T.wx||0)-l*WXH,sl=T.sl&&now>=T.sl.st&&now<T.sl.end,prod=run&&run.cat==='p'&&!sl;let s=WXN[l]+'. ';
+  if(sl)s+='Sleeping: the weather holds.';else if(prod)s+=l?'Working, so it improves in '+dur(into+1)+'.':'Keep it up.';else s+=l<5?'Unproductive time: it worsens in '+dur(WXH-into)+(l>=4?' and the ship sinks':'')+'.':'Start a productive task to raise the ship.';return s+' '}
+function nextCk(T,now){if(T.ci===false)return null;const d=new Date(now);d.setMinutes(0,0,0);const slot=d.getTime(),h=d.getHours();if(!T.pend&&slot>(T.ck||0)&&h>=6&&h<=20&&!(T.sl&&now>=T.sl.st&&now<T.sl.end))return{t:now,due:1};let t=slot+HR;for(let i=0;i<48;i++,t+=HR){const x=new Date(t).getHours();if(x>=6&&x<=20)return{t:t,due:0}}return null}
+function t2pupd(T,now){
+  PR().forEach(p=>{const i=pInfo(p,now),g=i.g,ct=(Math.floor(i.c*10)/10).toFixed(1),pg=document.querySelector('[data-pg="'+p.id+'"]'),pi=document.querySelector('[data-pi="'+p.id+'"]'),today=p.gen===dayK(now)&&!p.done&&!p.over;
+    if(pg){pg.textContent=g[1];pg.style.color=g[2]}
+    if(pi)pi.textContent=(p.done?'Complete. ':p.over?'Deadline passed. ':'')+ct+'% chance \u00b7 '+i.tl.toFixed(0)+'% time left \u00b7 '+dur(Math.min(p.L,p.E))+' of '+dur(p.E)+' done \u00b7 ends '+f2(p.end)+(today?' \u00b7 today: '+dur(Math.max(0,p.tgt-(p.L-p.Ls)))+' left of '+dur(p.tgt):(p.start>now?' \u00b7 starts '+f2(p.start):''));
+    document.querySelectorAll('[data-pb="'+p.id+'"]').forEach(e=>{e.textContent='['+g[1]+' \u00b7 '+ct+'% chance \u00b7 '+i.tl.toFixed(0)+'% time left]';e.style.color=g[2];e.setAttribute('title',g[1]+': '+g[3])});document.querySelectorAll('[data-pgd="'+p.id+'"]').forEach(e=>{e.textContent=p.done?'Project complete — well done!':p.over?'Deadline passed.':g[3];e.style.color=p.done?'var(--pos)':p.over?'var(--neg)':g[2]})});
+  const pts=T.pts||0,ceil=Math.max(10,Math.ceil((Math.abs(pts)+1)/10)*10),pc=Math.min(100,Math.abs(pts)/ceil*100),col=pts<0?'var(--neg)':'var(--pos)';
+  $('t2pt').innerHTML='<div style="margin:8px 0"><b style="font-size:1.4rem;color:'+col+'">'+pts+' points</b> <small style="color:var(--mute)">bar fills towards '+(pts<0?'-':'')+ceil+'</small><div class="bar"><i style="width:'+pc+'%;background:'+col+'"></i></div></div>';
+  const ck=nextCk(T,now),b0=hm(T.bed,now),bd=b0<=now?b0+864e5:b0;
+  $('t2nx').innerHTML='<div style="color:var(--mute)">'+(T.pend?'A check-in is waiting for your answer.':ck?(ck.due?'Check-in is due now.':'Next check-in: <b style="color:var(--ink)">'+f2(ck.t)+'</b> (in '+durS(ck.t-now)+').'):'Hourly check-ins are off.')+' Bedtime sleep timer starts in <b style="color:var(--ink)">'+dur(bd-now)+'</b>.</div>';
+  const gh=(T.pg||16)*HR,pp=Math.min(100,T.acc.p/gh*100);
+  $('t2gl').innerHTML='<div style="margin:6px 0">Goal: '+dur(T.acc.p)+' of '+(T.pg||16)+'h productive in this 3-day voyage ('+Math.round(pp)+'%)<div class="bar"><i style="width:'+pp+'%;background:var(--pos)"></i></div></div>'}
+function projInit(){wxInit();
+  $('t2pf').onsubmit=e=>{e.preventDefault();const u=$('pu').value==='h'?HR:6e4,E=parseFloat($('pm').value)*u,W=(parseFloat($('pw').value)||0)*u,end=new Date($('pe').value).getTime(),sv=$('ps').value,st=sv?new Date(sv).getTime():Date.now();
+    if(!(E>0)||!(end>Date.now())){softPop('Pick an end date in the future and a time greater than zero.');return}
+    if(end<=st){softPop('The end date must be after the start date.');return}
+    if(W&&W<E){softPop('"It might take up to" must be at least the time it will take.');return}
+    PR().push({id:Date.now()+Math.floor(Math.random()*999),name:$('pn').value.trim(),start:st,end:end,E:E,W:W||E*1.25,L:0,rw:$('prw').value.trim()});e.target.reset();save();t2prl();t2tick()};
+  $('t2pl').onclick=e=>{const b=e.target.closest('[data-plog],[data-pdel],[data-plink]');if(!b)return;const T=T2(),id=b.dataset.plog||b.dataset.pdel||b.dataset.plink,p=PR().find(x=>String(x.id)===id);if(!p)return;
+    if(b.dataset.pdel){T.pr=PR().filter(x=>x!==p);T.tasks.forEach(t=>{t.lps=(t.lps||[]).filter(x=>x!==p.id)});T.tasks=T.tasks.filter(t=>t.pid!==p.id);save();t2prl();t2rl();return}
+    if(b.dataset.plink){const cand=T.tasks.filter(t=>!t.pid&&!t.done&&!t.od&&(t.cat==='p'||t.cat==='s')),lk=T.tasks.filter(t=>(t.lps||[]).includes(p.id)||t.lp===p.id);popupHTML('<div><b>Link a task to '+q2(p.name)+'</b></div><div style="color:var(--mute);font-size:.9rem;margin:6px 0">Time you spend running a linked task also counts toward this project. This is separate from the task the project makes for you each day.</div><div class="rb">'+(cand.length?'<select id="plt">'+cand.map(t=>'<option value="'+t.id+'">'+(t.lp===p.id||(t.lps||[]).includes(p.id)?'\u2713 ':'')+q2(t.name)+(((t.lps||[]).length+(t.lp?1:0))?' (feeds '+((t.lps||[]).length+(t.lp?1:0))+')':'')+'</option>').join('')+'</select><button class="p" data-plk="'+p.id+'">Link</button>':'<span>No productive task to link. Add one first.</span>')+'<button data-close="1">Close</button></div>'+(lk.length?'<div style="margin-top:8px"><b>Linked now</b>'+lk.map(t=>'<div class="row"><span class="g">'+q2(t.name)+'</span><button data-pun="'+t.id+':'+p.id+'">Unlink</button></div>').join('')+'</div>':''));return}
+    popupHTML('<div><b>Log time on '+q2(p.name)+'</b></div><div class="rb"><input id="plm" type="number" min="1" placeholder="Minutes" aria-label="Minutes"><button class="p" data-plok="'+p.id+'">Add</button><button data-close="1">Cancel</button></div>')};
+  $('al').addEventListener('click',e=>{const ss=e.target.closest('[data-strt],[data-smiss]');
+  const odok=e.target.closest('[data-odok],[data-odmiss]');if(odok){const T=T2(),n=Date.now(),t=T.tasks.find(x=>String(x.id)===(odok.dataset.odok||odok.dataset.odmiss));if(t){if(odok.dataset.odmiss){T.sm=(T.sm||0)+1;T.pts=(T.pts||0)-1;save();softPop('Missed task logged. −1 point. Total: '+(T.pts||0))}else{t.done=1;t.run=0;t.doneAt=n;save();if(t.rw)popup('Task done: '+q2(t.name)+'. Your reward: '+q2(t.rw)+'.')}t.od=0;t2rl()}$('al').hidden=true;return}
+  if(ss){const T=T2(),t=T.tasks.find(x=>String(x.id)===(ss.dataset.strt||ss.dataset.smiss));if(t){if(ss.dataset.strt){T.tasks.forEach(x=>x.run=0);t.run=1;t.began=Date.now();$('al').hidden=true;save();t2rl()}else{$('al').hidden=true}}return}const k=e.target.closest('[data-plk],[data-pun]');if(k){const T=T2();if(k.dataset.pun){const[tid,pid]=k.dataset.pun.split(':'),t=T.tasks.find(x=>String(x.id)===tid);if(t){t.lps=(t.lps||[]).filter(x=>String(x)!==pid);save();t2rl();t2prl()}}else{const pid=+k.dataset.plk,t=T.tasks.find(x=>String(x.id)===$('plt').value);if(t){t.lps=t.lps||[];if(!t.lps.includes(pid))t.lps.push(pid);save();t2rl();t2prl()}}$('al').hidden=true;return}const b=e.target.closest('[data-plok]');if(!b)return;const p=PR().find(x=>String(x.id)===b.dataset.plok),m=parseFloat($('plm').value);if(p&&m>0){p.L+=m*6e4;$('al').hidden=true;save();t2prl();t2tick()}});
+  t2prl()}
+function t2score(T){const tot=T.acc.p+T.acc.u,pc=tot?T.acc.p/tot*100:0,pp=pc>=T.hi?3:pc<=T.lo?-3:0,sc=(T.mt||0)-(T.sm||0),sh=(T.nights||[]).reduce((a,n)=>a+Math.max(0,Math.floor(T.tg-n)),0),pt=pp+sc-sh;T.pts+=pt;T.res.push({c:T.cy,pc:Math.round(pc),pt:pt});if(T.res.length>30)T.res.shift();T.arr={at:Date.now(),pc:Math.round(pc),pt:pt};T.mt=0;T.sm=0;T.nights=[];popup('3-day timer finished. Productivity '+Math.round(pc)+'% ('+(pp>0?'+':'')+pp+'), schedule '+(sc>0?'+':'')+sc+', sleep -'+sh+'. This cycle: '+(pt>0?'+':'')+pt+'. Total points: '+T.pts)}
+function t2ask(){const T=T2();popupHTML('<div><b>Check-in: what are you doing for the next hour?</b></div><div class="rb"><button class="p" data-ck="p">Productive</button><button data-ck="u">Unproductive</button><button data-ck="s">Social</button></div>')}
+function t2rl(){const T=T2(),n=Date.now();T.tasks.forEach(t=>{if(!t.od&&!t.done&&!t.buf){if((t.en&&n>t.en+864e5)||(!t.en&&n-t.set>3*864e5))t.od=n}});const active=T.tasks.filter(t=>!t.od||t.buf),od=T.tasks.filter(t=>t.od&&!t.buf);$('t2l').innerHTML=active.map(t=>{const ok=t.cat!=='p'||t.sp>=t.len,del=n-t.set<18e5||t.done;return '<li class="row" data-id="'+t.id+'"><span class="hd" style="cursor:grab;touch-action:none;padding:0 8px;color:var(--mute)" aria-label="Drag to reorder">\u22ee\u22ee</span><span class="g">'+q2(t.name)+(t.pid?' <span data-pb="'+t.pid+'" style="font-weight:700"></span>':'')+([...(t.lps||[]),...(t.lp?[t.lp]:[])].length?(' <small style="color:var(--acc)">🔗 feeds '+[...new Set([...(t.lps||[]),...(t.lp?[t.lp]:[])])].map(id=>(PR().find(x=>x.id===id)||{name:'?'}).name.slice(0,14)).join(', ')+'</small>'):'')+(t.rw?' <small style="color:var(--acc)">\uD83C\uDF81 '+q2(t.rw)+'</small>':'')+' <small>'+(t.cat==='p'?'productive':'social')+(t.at?' \u00b7 '+f2(t.at)+(t.strict?' fixed':'')+(t.miss?' missed':''):'')+(t.en?' \u00b7 finish by '+f2(t.en)+(t.fin&&!t.done?' overdue':''):'')+'</small></span><b data-sp="'+t.id+'"></b>'+(t.ms_ok?'<small style="color:var(--acc)">manual</small>':'')+' <button class="x" data-odm="'+t.id+'" title="Snooze to overdue" style="font-size:11px">⤵</button>'+(t.done?'<small>Done</small>':'<button data-t2r="'+t.id+'">'+(t.run?'Pause':'Start')+'</button><button data-t2d="'+t.id+'"'+(ok?'':' disabled')+'>Done</button>')+'<button data-t2n="'+t.id+'" aria-label="Rename">\u270e</button><button data-t2x="'+t.id+'" aria-label="Delete"'+(del?'':' style="opacity:.45"')+'>'+(del?'\u2715':'\uD83D\uDD12')+'</button></li>'}).join('')||'<li class="row">No tasks yet. Add one in the form above and it will appear here.</li>'+
+(od.length?'<li class="row" style="margin-top:14px;border-top:1px solid var(--line);padding-top:8px;width:100%"><b style="color:var(--mute);font-size:.9rem">⏰ Overdue / snoozed ('+od.length+')</b></li>'+od.map(t=>'<li class="row" data-id="'+t.id+'"><span class="g" style="color:var(--neg)">'+q2(t.name)+(t.en?' <small>due '+new Date(t.en).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})+'</small>':'')+'</span><button class="p" data-ode="'+t.id+'">Done / Missed?</button><button class="x" data-t2x="'+t.id+'">✕</button></li>').join(''):'')};
+function t2catch(T,from,to){const win=t=>{for(const d of[-1,0]){const st=hm(T.bed,t)+d*864e5;let en=hm(T.wake,st);if(en<=st)en+=864e5;if(st<=t&&t<en)return 1}return 0},hk=x=>Math.floor((x-new Date(x).getTimezoneOffset()*6e4)/HR);let due=0;
+for(let t=from;t<to;t+=6e4){const dt=Math.min(6e4,to-t);if(t<T.a)continue;const cy=Math.floor((t-T.a)/D3);if(T.cy>=0&&cy>T.cy){t2score(T);T.acc={p:0,u:0,z:0};T.hours=[];T.cy=cy;T.w1=T.w2=0}
+const run=T.tasks.find(x=>x.run),sl=win(t),h=new Date(t+dt).getHours();if(T.ci!==false&&run&&!sl&&hk(t+dt)>hk(t)&&h>=6&&h<=20)due=t+dt+9e5;if(due&&t>=due){run.run=0;due=0}if(sl&&run)run.run=0;
+const ak=sl?'z':(run&&run.cat==='p'?'p':'u');T.acc[ak]+=dt;if(!T.life)T.life={p:T.acc.p,u:T.acc.u,z:T.acc.z};else T.life[ak]+=dt;wxAdd(T,ak,dt);if(run&&run.run){run.sp+=dt;if(!sl||run.ms_ok){[...(run.lps||[]),...(run.pid?[run.pid]:run.lp?[run.lp]:[])].forEach(id=>{const q=PR().find(x=>x.id===id);if(q)q.L+=dt})}}}}
+function t2gold(T,now){const gi=$('gi'),gu=$('gu');if(!gi||!gu)return;const cs=T.a+Math.floor((now-T.a)/D3)*D3,ih=(now-cs)/D3*(T.pg||16),ph=T.acc.p/HR,ig=Math.round(ih*100),ug=Math.round(ph*100),run=T.tasks.some(t=>t.run),k=v=>Math.max(.05,Math.min(1,v/((T.pg||16)*100))).toFixed(2),f=n=>n.toLocaleString('en-GB');
+gi.setAttribute('class','gold work');gu.setAttribute('class','gold '+(run?'work':'idle'));gi.querySelector('.pile').style.transform='scale('+k(ig)+')';gu.querySelector('.pile').style.transform='scale('+k(ug)+')';
+$('t2gt').textContent='Gold is worth 100 per productive hour. Ideal sailor: '+f(ig)+' gold ('+ih.toFixed(1)+' task hours so far). You: '+f(ug)+' gold ('+ph.toFixed(1)+' task hours), '+(ig?Math.round(ug/ig*100):0)+'% of the ideal. Your crane runs while any task is running.'}
+function t2ship(T,now){const el=$('ship');if(!el)return;const cs=T.a+Math.floor((now-T.a)/D3)*D3,pr=Math.min(1,(now-cs)/D3),run=T.tasks.some(t=>t.run),sl=T.sl&&now>=T.sl.st&&now<T.sl.end,arr=T.arr&&now-T.arr.at<2e4,x=arr?296:22+pr*270,last=T.res[T.res.length-1];
+$('shp').setAttribute('transform','translate('+x.toFixed(1)+',0)');wxApply(T,x);el.setAttribute('class',wxCls(T)+(arr?' arrive':'')+(!arr&&now-cs<3e4?' unfurl':''));el.setAttribute('aria-label',arr?'Ship arriving at the dock with cargo':('Ship: '+WXN[wxLv(T)]));
+$('crgt').textContent=arr?'Cargo: '+T.arr.pc+'% productive, '+(T.arr.pt>0?'+':'')+T.arr.pt+' points':'';$('t2v').textContent=wxTxt(T,now,run)+(last?'Last voyage: '+last.pc+'% productive, '+(last.pt>0?'+':'')+last.pt+' points.':'First voyage in progress.')}
+function t2lwb(){const T=T2(),now=Date.now(),b=$('lwb');if(!b)return;const lws=T.tasks.filter(t=>t.lw&&!t.miss&&!t.began&&t.at&&now<t.at+9e5);if(!lws.length){b.style.display='none';return}const t=lws[0],left=Math.max(0,Math.round((t.at+9e5-now)/6e4));b.style.display='';b.innerHTML='\u23f0 <b>'+q2(t.name)+'</b> was scheduled to start now. Ready? <button data-strt="'+t.id+'" style="margin-left:8px">Yes, start</button> <span style="color:var(--mute)">('+left+' min remaining)</span>';notify('Start now',t.name+' was scheduled to start. '+left+' min remaining.','leeway-'+t.id)}
+function t2draw(){t2lwb();const T=T2(),now=Date.now(),c=$('t2c');if(now<T.a){c.textContent='First timer starts '+f2(T.a);return}const end=T.a+(Math.floor((now-T.a)/D3)+1)*D3,L=T.life||T.acc,tot=L.p+L.u+L.z||1,pc=x=>Math.round(x/tot*100);
+c.innerHTML='<div style="font-size:1.6rem"><b>'+dur(end-now)+'</b> left</div><div style="color:var(--mute)">Ends '+f2(end)+' \u00b7 Points '+T.pts+(T.sm?' \u00b7 Schedule not met '+T.sm:'')+(T.sl&&now<T.sl.end?' \u00b7 Sleeping':'')+'</div>';
+$('t2b').innerHTML=[['Productive','p','var(--acc)'],['Unproductive + social','u','var(--neg)'],['Sleep','z','#6f8cff']].map(r=>'<div style="margin:6px 0">'+r[0]+' '+pc(L[r[1]])+'%<span style="float:right;color:var(--mute)">'+dur(T.acc[r[1]])+' this 3 days</span><div class="bar"><i style="width:'+pc(L[r[1]])+'%;background:'+r[2]+'"></i></div></div>').join('');
+const up=[];T.tasks.forEach(t=>{if(t.done)return;if(t.at&&!t.began)up.push([t.at,t,'Starts']);if(t.en)up.push([t.en,t,'Finish by'])});up.sort((a,b)=>a[0]-b[0]);
+$('t2up').innerHTML='<div style="font-weight:600;margin:4px 0">Coming up</div>'+(up.length?up.slice(0,8).map(u=>'<div class="row" style="justify-content:space-between;gap:8px"><span>'+u[2]+' '+f2(u[0])+' \u00b7 '+q2(u[1].name)+'</span><b style="color:'+(u[0]<now?'var(--neg)':'var(--mute)')+'">'+(u[0]<now?'overdue '+dur(now-u[0]):'in '+dur(u[0]-now))+'</b></div>').join(''):'<div style="color:var(--mute)">Nothing scheduled yet. Tasks with a start or finish time are listed here, soonest first.</div>');
+t2ship(T,now);t2gold(T,now);t2lwb();t2pupd(T,now);
+T.tasks.forEach(t=>{const e=document.querySelector('[data-sp="'+t.id+'"]');if(e)e.textContent=Math.min(100,Math.round(t.sp/t.len*100))+'% \u00b7 '+dur(t.sp)+' of '+dur(t.len);const b=document.querySelector('[data-t2d="'+t.id+'"]');if(b&&t.sp>=t.len)b.disabled=false})}
+function t2tick(){const T=T2(),now=Date.now(),gap=now-(T.lt||now);if(T.lt&&gap>5000&&now>=T.a)t2catch(T,T.lt,now);const dt=gap>5000?0:Math.max(0,gap);T.lt=now;projGen(T,now);if(now<T.a){t2draw();return}
+const cy=Math.floor((now-T.a)/D3),end=T.a+(cy+1)*D3;
+if(cy!==T.cy){const fresh=T.cy>=0||now-(T.a+cy*D3)<6e5;if(T.cy>=0){t2score(T);T.acc={p:0,u:0,z:0};T.hours=[]}T.cy=cy;T.w1=T.w2=0;if(fresh)popup('Timer started. 3 days, ending '+f2(end))}
+if(!T.w1&&end-now<=HR){T.w1=1;popup('The timer ends in 1 hour ('+f2(end)+').');notify('1 hour left','Your 3-day timer ends in 1 hour.','w1')}
+if(!T.w2&&end-now<=18e5){T.w2=1;popup('The timer ends in 30 minutes.');notify('30 min left','Your 3-day timer ends in 30 minutes.','w2')}
+const WN=[-2,-1,0].map(d=>{const st=hm(T.bed,now)+d*864e5;let en=hm(T.wake,st);if(en<=st)en+=864e5;return{st:st,en:en,end:en}}),cw=WN.find(w=>w.st<=now&&now<w.en),dw=WN.filter(w=>w.en<=now).pop();
+if(T.lws===undefined)T.lws=dw?dw.st:0;
+if(cw&&(!T.sl||T.sl.st!==cw.st)){T.sl=cw}
+if(!cw&&T.sl)T.sl=null;
+if(dw&&T.lws<dw.st){T.lws=dw.st;T.slw=dw;T.slq=1}
+const run=T.tasks.find(t=>t.run),sl=T.sl&&now>=T.sl.st&&now<T.sl.end;
+const ak=sl?'z':(run&&run.cat==='p'?'p':'u');T.acc[ak]+=dt;if(!T.life)T.life={p:T.acc.p,u:T.acc.u,z:T.acc.z};else T.life[ak]+=dt;wxAdd(T,ak,dt);if(run&&run.run){run.sp+=dt;if(!sl||run.ms_ok){[...(run.lps||[]),...(run.pid?[run.pid]:run.lp?[run.lp]:[])].forEach(id=>{const q=PR().find(x=>x.id===id);if(q)q.L+=dt})}}
+const d=new Date(now);d.setMinutes(0,0,0);const slot=d.getTime(),h=d.getHours();
+if(T.ci!==false&&!T.pend&&slot>T.ck&&h>=6&&h<=20&&!sl&&alFree()){T.ck=slot;T.pend={t:slot,due:now+9e5};t2ask();alarm('chime',false,1);notify('Check-in','What are you doing for the next hour? Open the planner to answer.','checkin')}
+if(T.pend&&now>T.pend.due){if(run)run.run=0;else T.hours.push({k:'u',txt:'No answer',t:T.pend.t});T.pend=null;if(/^(Check-in|Which task|What are you doing|No productive)/.test($('al').innerText))$('al').hidden=true;t2rl()}
+const bt=hm(T.bed,now),dk=iso(d);if(false&&!T.sp&&!sl&&T.bd!==dk&&now>=bt&&now<bt+9e5&&d.getHours()>=21&&alFree()){T.bd=dk;T.sp={due:bt+9e5};notify('Bedtime','Time to sleep. Open the planner to confirm.','bedtime');popupHTML('<div><b>It is your bedtime. Ready to sleep?</b></div><div class="rb"><button class="p" data-sl="1">Yes, start sleep timer</button><button data-sl="0">No</button></div>');alarm('chime',false,1)}
+if(T.sp&&now>T.sp.due){T.sm=(T.sm||0)+1;T.slq=1;T.sp=null;if(/bedtime/.test($('al').innerText))$('al').hidden=true}
+if(T.slq&&T.slw&&!T.pend&&alFree()){const z2=x=>String(x).padStart(2,'0'),tm=x=>z2(new Date(x).getHours())+':'+z2(new Date(x).getMinutes());popupHTML('<div><b>Good morning. How long did you actually sleep? Enter when you fell asleep and when you woke up.</b></div><div class="rb"><label>Fell asleep at <input id="sa" type="time" value="'+tm(T.slw.st)+'"></label><label>Woke at <input id="sz" type="time" value="'+tm(T.slw.en)+'"></label><button class="p" data-slsave="1">Save</button></div>')}
+let ch=0;T.tasks.forEach(t=>{if(t.en&&!t.fin){if(t.done){t.fin=1;if((t.dn||now)<=t.en)T.mt=(T.mt||0)+1;else T.sm=(T.sm||0)+1;ch=1}else if(now>t.en){t.fin=1;T.sm=(T.sm||0)+1;ch=1;popup('Schedule not met: '+q2(t.name)+' was due by '+f2(t.en)+'.')}}if(t.strict&&t.at&&!t.miss&&!t.done&&!t.began){if(!t.lw&&now>=t.at&&now<t.at+9e5){t.lw=1;ch=1;popupHTML('<div><b>\u23f0 '+q2(t.name)+' was scheduled to start now. Are you ready to start?</b></div><div class="rb"><button class="p" data-strt="'+t.id+'">Yes, start it now</button><button data-smiss="'+t.id+'">Not yet (15 min leeway)</button></div>')}else if(!t.miss&&now>=t.at+9e5){t.miss=1;T.sm=(T.sm||0)+1;ch=1;if(t.lw&&$('al').querySelector('[data-smiss="'+t.id+'"]'))$('al').hidden=true;if(alFree())popup('Schedule not met: '+q2(t.name)+' was not started in time.')}}if(t.run&&!t.began){t.began=now;if(t.strict&&t.at&&now<=t.at)T.mt=(T.mt||0)+1}});
+if(ch)t2rl();if(now-(T.sv||0)>1e4){T.sv=now;try{localStorage.setItem('fin-v1',JSON.stringify(S))}catch(e){}syncPush()}t2draw()}
+function T2init(){const T=new Proxy({},{get:(_,k)=>S.t2?S.t2[k]:T2()[k],set:(_,k,v)=>{if(S.t2)S.t2[k]=v;return true}});if(T.bed==='22:30'&&T.wake==='06:00'){T.bed='22:50';T.wake='07:00'}$('gb').value=T.bed;$('gw').value=T.wake;$('gt').value=T.tg;$('gp').value=T.pg||16;$('gh').value=T.hi;$('gl').value=T.lo;$('gc').checked=T.ci!==false;
+$('t2g').onsubmit=e=>{e.preventDefault();T.bed=$('gb').value||T.bed;T.wake=$('gw').value||T.wake;T.tg=+$('gt').value||8;T.pg=+$('gp').value||16;T.hi=+$('gh').value;T.lo=+$('gl').value;T.ci=$('gc').checked;save();softPop('Saved.')};
+$('t2f').onsubmit=e=>{e.preventDefault();const nm=$('t2n').value.trim(),mn=parseFloat($('t2m').value),av=$('t2a').value,at=av?new Date(av).getTime():null,ev=$('t2e').value,en=ev?new Date(ev).getTime():null;if(!nm||!(mn>0))return;T.used=1;T.tasks.push({id:Date.now()+Math.floor(Math.random()*999),name:nm,cat:$('t2k').value,len:mn*6e4,sp:0,run:0,set:Date.now(),at:at,strict:!!(at&&$('t2s').checked),miss:0,done:0,en:en,rw:$('t2w').value.trim()});$('t2f').reset();save();t2rl()};
+$('t2l').onclick=e=>{
+  const odm=e.target.closest('[data-odm]');if(odm){const t=T2().tasks.find(x=>String(x.id)===odm.dataset.odm);if(t&&!t.done){t.od=Date.now();save();t2rl()}return}
+  const ode=e.target.closest('[data-ode]');if(ode){const t=T2().tasks.find(x=>String(x.id)===ode.dataset.ode);if(t)popupHTML('<div><b>'+q2(t.name)+'</b><br>Did you complete this, or was it missed?</div><div class="rb"><button class="p" data-odok="'+t.id+'">I completed it</button><button data-odmiss="'+t.id+'">I missed it (−1 pt)</button><button data-close="1">Keep in overdue</button></div>');return}
+  const b=e.target.closest('[data-t2r],[data-t2d],[data-t2x],[data-t2n]');if(!b)return;const id=b.dataset.t2r||b.dataset.t2d||b.dataset.t2x||b.dataset.t2n,t=T.tasks.find(x=>String(x.id)===id),now=Date.now();if(!t)return;snap();
+if(b.dataset.t2r){const on=!t.run;T.tasks.forEach(x=>x.run=0);if(on){t.run=1;t.ms_ok=1;if(T.pend){T.hours.push(t.cat==='p'?{k:'p',task:t.name,t:T.pend.t}:{k:'s',txt:t.name,t:T.pend.t});T.pend=null;if(/^(Check-in|Which task|What are you doing|No productive)/.test($('al').innerText))$('al').hidden=true}}}
+else if(b.dataset.t2d){if(t.cat==='p'&&t.sp<t.len){softPop('A productive task can only be paused until its time is up.');return}t.done=1;t.run=0;t.dn=now;if(t.rw)popup('Task done: '+q2(t.name)+'. Your reward: '+q2(t.rw)+'.')}
+else if(b.dataset.t2x){if(now-t.set>=18e5&&!t.done&&!t.od){softPop('Locked: a task can only be deleted within 30 min of being set, or once done.');return}T.tasks=T.tasks.filter(x=>x!==t)}
+else{const fx=now-t.set<18e5&&!t.done,d=t.at?new Date(t.at):null,z=x=>String(x).padStart(2,'0');popupHTML('<div><b>Edit task</b></div><div class="rb" style="display:grid;gap:8px"><input id="rnv" value="'+q2(t.name)+'" aria-label="Task name"><input id="rnw" value="'+q2(t.rw||'')+'" placeholder="Reward for yourself (optional)" aria-label="Reward">'+(fx?'<input id="rnm" type="number" min="1" value="'+Math.max(1,Math.round(t.len/6e4))+'" aria-label="Minutes"><select id="rnk"><option value="p"'+(t.cat==='p'?' selected':'')+'>Productive</option><option value="s"'+(t.cat==='s'?' selected':'')+'>Social</option></select><input id="rna" type="datetime-local" value="'+(d?iso(d)+'T'+z(d.getHours())+':'+z(d.getMinutes()):'')+'"><label><input type="checkbox" id="rns"'+(t.strict?' checked':'')+'>Must start on time</label><input id="rne" type="datetime-local" aria-label="Finish by" value="'+(t.en?iso(new Date(t.en))+'T'+z(new Date(t.en).getHours())+':'+z(new Date(t.en).getMinutes()):'')+'">':(t.done?'<small>This task is done, so only its name can change.</small>':'<label>Minutes. After 30 minutes you can only make this longer <input id="rnl" type="number" min="'+Math.ceil(t.len/6e4)+'" value="'+Math.ceil(t.len/6e4)+'"></label><label>Category <select id="rnk2"><option value="p"'+(t.cat==='p'?' selected':'')+'>Productive</option><option value="s"'+(t.cat==='s'?' selected':'')+'>Social</option></select></label>'))+'<button class="p" data-rnok="'+t.id+'">Save</button></div>');return}
+save();t2rl()};
+$('al').addEventListener('click',e=>{const b=e.target.closest('[data-ck],[data-ckok],[data-sl],[data-slsave],[data-rnok]');if(!b)return;const now=Date.now(),A=$('al');
+if(b.dataset.ck){const k=b.dataset.ck;if(k==='p'){const ts=T.tasks.filter(t=>t.cat==='p'&&!t.done);if(!ts.length){A.innerHTML='<div><b>No productive task to pick. Add one first, or choose another option.</b></div><div class="rb"><button data-ck="u">Unproductive</button><button data-ck="s">Social</button></div>';return}A.innerHTML='<div><b>Which task are you doing?</b></div><div class="rb"><select id="ckt">'+ts.map(t=>'<option value="'+t.id+'">'+q2(t.name)+'</option>').join('')+'</select><button class="p" data-ckok="p">Start</button></div>'}else A.innerHTML='<div><b>What are you doing?</b></div><div class="rb"><input id="ckx" placeholder="Write it here"><button class="p" data-ckok="'+k+'">Save</button></div>';return}
+if(b.dataset.ckok){const k=b.dataset.ckok,pt=T.pend?T.pend.t:now;T.tasks.forEach(t=>t.run=0);if(k==='p'){const t=T.tasks.find(x=>String(x.id)===$('ckt').value);if(t){t.run=1;T.hours.push({k:'p',task:t.name,t:pt})}}else T.hours.push({k:k,txt:$('ckx').value.trim()||(k==='u'?'Unproductive':'Social'),t:pt});T.pend=null;A.hidden=true;save();t2rl();return}
+if(b.dataset.sl){if(b.dataset.sl==='1'){let w=hm(T.wake,now);if(w<=now)w+=864e5;T.sl={st:now,end:w};T.mt=(T.mt||0)+1;T.tasks.forEach(t=>t.run=0)}else{T.sm=(T.sm||0)+1;T.slq=1}T.sp=null;A.hidden=true;save();t2rl();return}
+if(b.dataset.slsave){const a=$('sa').value,z=$('sz').value,w=T.slw;if(a&&z&&w){let s=hm(a,w.st);if(s<w.st-6*HR)s+=864e5;let e=hm(z,s);if(e<=s)e+=864e5;const am=e-s,adj=Math.max(0,(w.en-w.st)-am);T.acc.z=Math.max(0,T.acc.z-adj);T.acc.u+=adj;if(T.life){T.life.z=Math.max(0,T.life.z-adj);T.life.u+=adj}T.slm.push({d:iso(new Date(w.st)),st:a,en:z});(T.nights=T.nights||[]).push(am/HR);if(s>w.st+18e5)T.sm=(T.sm||0)+1;else T.mt=(T.mt||0)+1;T.slq=0;T.slw=null;A.hidden=true;save()}return}
+if(b.dataset.rnok){const t=T.tasks.find(x=>String(x.id)===b.dataset.rnok),v=$('rnv').value.trim();let lm='';if(t&&v){snap();t.name=v;if($('rnw'))t.rw=$('rnw').value.trim();if($('rnl')){const m=parseFloat($('rnl').value),c=Math.ceil(t.len/6e4);if(m>c)t.len=m*6e4;else if(m<c)lm='After 30 minutes a task can only be made longer, so its time was not reduced.'}if($('rnk2'))t.cat=$('rnk2').value;if($('rnm')){const m=parseFloat($('rnm').value),av=$('rna').value;if(m>0&&t.sp<m*6e4)t.len=m*6e4;t.cat=$('rnk').value;t.at=av?new Date(av).getTime():null;t.strict=!!(t.at&&$('rns').checked);t.miss=0;const ev2=$('rne').value;t.en=ev2?new Date(ev2).getTime():null;t.fin=0}}A.hidden=true;save();t2rl();if(lm)softPop(lm)}});
+$('t2u').onclick=()=>{if(!U2){softPop('Nothing to undo yet.');return}T.tasks=JSON.parse(U2);U2='';save();t2rl()};
+const lane=(id,lb)=>'<div style="margin:8px 0"><b>'+lb+'</b><svg id="'+id+'" class="gold idle" viewBox="0 0 400 190" role="img" aria-label="'+lb+' hauling gold" style="width:100%;max-width:560px;display:block"><rect width="400" height="60" fill="#10243a" opacity=".35"/><rect y="60" width="400" height="130" fill="#2a6fb0"/><rect y="168" width="400" height="22" fill="#6b5a3a"/><g fill="#f5c04a"><circle cx="60" cy="166" r="5"/><circle cx="90" cy="168" r="4"/><circle cx="250" cy="166" r="5"/><circle cx="285" cy="168" r="4"/><circle cx="310" cy="165" r="6"/></g><g class="sh"><path d="M120 50 h130 l-14 20 h-102z" fill="#7a4b2a"/><rect x="236" y="14" width="4" height="38" fill="#5b3a21"/><rect x="236" y="14" width="50" height="4" fill="#5b3a21"/><g class="pile" style="transform-box:fill-box;transform-origin:bottom center;transform:scale(.05)"><circle cx="150" cy="44" r="6" fill="#f5c04a"/><circle cx="162" cy="44" r="6" fill="#e8b23a"/><circle cx="174" cy="44" r="6" fill="#f5c04a"/><circle cx="186" cy="44" r="6" fill="#e8b23a"/><circle cx="156" cy="34" r="6" fill="#e8b23a"/><circle cx="168" cy="34" r="6" fill="#f5c04a"/><circle cx="180" cy="34" r="6" fill="#e8b23a"/><circle cx="162" cy="24" r="6" fill="#f5c04a"/><circle cx="174" cy="24" r="6" fill="#e8b23a"/><circle cx="168" cy="14" r="6" fill="#f5c04a"/></g></g><rect class="rp" x="283" y="18" width="2" height="142" fill="#d8d2c4"/><g class="bk"><rect x="276" y="24" width="16" height="12" fill="#8c8c8c"/><circle class="ld" cx="284" cy="22" r="6" fill="#f5c04a"/></g></svg></div>';
+$('t2gd').innerHTML=lane('gi','Ideal sailor ('+(T.pg||16)+' task hours per 3 days)')+lane('gu','You');
+const stamp2=()=>{const t=T2();t.lt=Date.now();try{localStorage.setItem('fin-v1',JSON.stringify(S))}catch(e){}};
+window.addEventListener('pagehide',stamp2);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stamp2();else t2tick()});
+let DR2=null;const L=$('t2l');
+L.addEventListener('pointerdown',e=>{const h=e.target.closest('.hd');if(!h)return;DR2=h.closest('li');DR2.style.opacity='.5';try{h.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault()});
+L.addEventListener('pointermove',e=>{if(!DR2)return;const o=document.elementFromPoint(e.clientX,e.clientY),li=o&&o.closest?o.closest('#t2l li'):null;if(li&&li!==DR2){const r=li.getBoundingClientRect();li.parentNode.insertBefore(DR2,e.clientY<r.top+r.height/2?li:li.nextSibling)}});
+const dr=()=>{if(!DR2)return;DR2.style.opacity='';DR2=null;snap();const m=new Map(T.tasks.map(t=>[String(t.id),t])),nw=[...L.children].map(l=>m.get(l.dataset.id)).filter(Boolean);T.tasks.forEach(t=>{if(!nw.includes(t))nw.push(t)});T.tasks=nw;save();t2rl()};
+L.addEventListener('pointerup',dr);L.addEventListener('pointercancel',dr);
+t2rl();setInterval(t2tick,1000);t2tick()}
+T2init();projInit();
+try{if(window.Notification&&Notification.permission==='granted')$('cdnot').textContent='Notifications on \u2714'}catch(e){}
+S.cd=null;setMode(S.mode||'money');
+let linkDrain=()=>{};
+async function linkClaude(){
+  const st=$('lnk');let db=null;
+  try{if(window.claude&&claude.use)db=await Promise.race([claude.use('db'),new Promise(r=>setTimeout(()=>r(null),10000))])}catch(e){}
+  if(!db){st.textContent='Claude link: only works on the online page.';return}
+  st.textContent='Claude link is on. Ask Claude in chat to add tasks or set the countdown.';
+  let docs=[],busy=false;
+  const mark=(id,status,note)=>db.doc('schedule/'+id).update({status:status,note:note||''}).catch(()=>{});
+  async function drain(){if(busy)return;busy=true;
+    try{const C=CD();C.imp=C.imp||[];
+      const todo=docs.filter(d=>d.exists&&!d.data().status&&!C.imp.includes(d.id));
+      const goals=todo.filter(d=>d.data().type==='goal'),tasks=todo.filter(d=>d.data().type!=='goal').sort((a,b)=>(a.data().order||0)-(b.data().order||0));
+      for(const d of goals){const x=d.data(),end=new Date(x.end).getTime(),now=Date.now();C.imp.push(d.id);
+        if(end>now){C.goal={name:String(x.name||''),start:now,end:end};save();rt();await mark(d.id,'applied')}else{save();await mark(d.id,'rejected','date is in the past')}}
+      for(const d of tasks){const x=d.data(),m=Number(x.minutes);if(!C.goal)break;C.imp.push(d.id);
+        if(!(m>0)){save();await mark(d.id,'rejected','needs minutes');continue}
+        const ok=addTask(String(x.name||'Task'),m*60000,!!x.buffer);save();await mark(d.id,ok?'added':'rejected',ok?'':'did not fit in the time left')}
+    }finally{busy=false}}
+  linkDrain=drain;setInterval(()=>linkDrain(),15000);
+  db.collection('schedule').onSnapshot(s=>{docs=s.docs;drain()},()=>{st.textContent='Claude link error. Reload the page.'});
+}
+linkClaude();
+async function syncState(){
+  const st=$('syn');let db=null,uid=null;
+  try{if(window.claude&&claude.use){const r=await Promise.all([claude.use('db'),claude.use('user')]);db=r[0];uid=r[1]?await r[1].id():null}}catch(e){}
+  if(!db||!uid){st.textContent='Sync: only works on the online page.';const _sb=document.getElementById('syntxt');if(_sb){_sb.textContent='Sync: open the artifact link to sync';document.getElementById('syndot').style.background='var(--mute)'};return}
+  const ref=db.collection('data/users/'+uid).doc('state'),bak=db.collection('data/users/'+uid).doc('backup');let last='',tm=null;
+  const stamp=()=>{st.textContent='Synced across devices \u00b7 '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
+  const empty=()=>!S.tx.length&&!(S.bills||[]).length&&!(S.rec||[]).length&&!S.pot&&!(S.cd&&(S.cd.tasks.length||S.cd.goal))&&!(S.t2&&(S.t2.used||S.t2.tasks.length||S.t2.pts||(S.t2.res||[]).length||(S.t2.slm||[]).length));
+  const send=async()=>{const j=JSON.stringify(S);const j2=JSON.stringify(S);if(j2===last)return;if(j.length>24e4){st.textContent='Sync paused: data is too large.';return}try{const s=await ref.get();if(s.exists&&(empty()||(s.data()._u||0)>(S._u||0))){apply(s.data());return}if(s.exists){const rt=((s.data().t2||{}).tasks||[]).length;if(rt>(S.t2?S.t2.tasks.length:0))await bak.set(s.data())}await ref.set(JSON.parse(j));last=j;stamp()}catch(e){st.textContent='Sync error. Will retry.';const _sb2=document.getElementById('syntxt');if(_sb2){_sb2.textContent='Sync error — retrying…';document.getElementById('syndot').style.background='#ff9f2e'}}};
+  const apply=o=>{if(!empty())try{localStorage.setItem('fin-v1-bak',JSON.stringify(S))}catch(e){}o=JSON.parse(JSON.stringify(o));if(S.t2&&o.t2){const pmap=new Map((o.t2.pr||[]).map(p=>[p.id,p]));(S.t2.pr||[]).forEach(p=>{if(!pmap.has(p.id))pmap.set(p.id,p)});o.t2.pr=[...pmap.values()];const tmap=new Map((o.t2.tasks||[]).map(t=>[t.id,t]));(S.t2.tasks||[]).forEach(t=>{if(!tmap.has(t.id))tmap.set(t.id,t)});o.t2.tasks=[...tmap.values()]}if(S.t2&&o.t2){const pmap=new Map((o.t2.pr||[]).map(p=>[p.id,p]));(S.t2.pr||[]).forEach(p=>{if(!pmap.has(p.id))pmap.set(p.id,p)});o.t2.pr=[...pmap.values()];const tmap=new Map((o.t2.tasks||[]).map(t=>[t.id,t]));(S.t2.tasks||[]).forEach(t=>{if(!tmap.has(t.id))tmap.set(t.id,t)});o.t2.tasks=[...tmap.values()]}if(!o.t2&&S.t2)o.t2=S.t2;const m=S.mode;S=Object.assign({start:0,tx:[],bills:[],rec:[],limit:null,green:null,orange:null,pot:0,skip:'',notified:''},o);S.mode=m;last=JSON.stringify(S);try{localStorage.setItem('fin-v1',last)}catch(e){}$('start').value=S.start;$('limit').value=S.limit||'';$('gline').value=S.green||'';$('oline').value=S.orange||'';render();rt();if(typeof t2rl==='function'){const Q=T2();$('gb').value=Q.bed;$('gw').value=Q.wake;$('gt').value=Q.tg;$('gh').value=Q.hi;$('gl').value=Q.lo;$('gc').checked=Q.ci!==false;t2rl();t2draw()}stamp()};
+  try{const s=await ref.get();if(s.exists&&(empty()||(s.data()._u||0)>(S._u||0)))apply(s.data());else await send()}catch(e){st.textContent='Sync error. Reload the page.';const _sb3=document.getElementById('syntxt');if(_sb3){_sb3.textContent='Sync error — reload the page';document.getElementById('syndot').style.background='var(--neg)'};return}
+  syncPush=()=>{clearTimeout(tm);tm=setTimeout(send,4000)};
+  ref.onSnapshot(s=>{if(s.exists){const r=s.data();if((r._u||0)>(S._u||0))apply(r)}},()=>{st.textContent='Sync error. Reload the page.';const _sb4=document.getElementById('syntxt');if(_sb4){_sb4.textContent='Sync error — reload the page';document.getElementById('syndot').style.background='var(--neg)'}});
+  SYNC={db:db,uid:uid,apply:apply};linkRestore();
+}
+syncState();
+let LKP=null;
+async function linkRestore(){const m=(location.hash||'').match(/^#sync-([a-z0-9]{6,12})$/);if(!m||!SYNC)return;const code=m[1];let used=[];try{used=JSON.parse(localStorage.getItem('fin-links-used')||'[]')}catch(e){}
+try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+if(used.indexOf(code)>-1){softPop('That sync link was already used on this device.');return}
+try{const s=await SYNC.db.collection('data/users/'+SYNC.uid).doc('link-'+code).get();if(!s.exists){softPop('That sync link is not valid, or it belongs to another account.');return}const o=s.data();
+const mu=INITU&&(S._u||0)>INITU+2000?S._u:LOADU;if(mu>(o._u||0)+6e4){LKP={o:o,code:code};popupHTML('<div><b>This device has newer changes than the link (made '+new Date(o._u).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'})+'). Replace them with the link\'s older data?</b></div><div class="rb"><button data-lkno="1">Keep this device</button><button class="p" data-lkok="1">Replace with link</button></div>');return}
+lkApply(o,code)}catch(e){softPop('Could not use the sync link. Check your connection and try again.')}}
+function lkApply(o,code){let u=[];try{u=JSON.parse(localStorage.getItem('fin-links-used')||'[]')}catch(e){}u.push(code);try{localStorage.setItem('fin-links-used',JSON.stringify(u.slice(-30)))}catch(e){}SYNC.apply(o);if(S.t2)S.t2.lt=Date.now();try{localStorage.setItem('fin-v1',JSON.stringify(S))}catch(e){}syncPush();softPop('Synced. This device now has the data from your link.')}
+$('al').addEventListener('click',e=>{const b=e.target.closest('[data-lkok],[data-lkno]');if(!b||!LKP)return;const q=LKP;LKP=null;if(b.dataset.lkok)lkApply(q.o,q.code);else $('al').hidden=true});
+window.addEventListener('hashchange',linkRestore);
+$('unb').onclick=()=>{if(!UNDO){popup('Nothing to undo yet.');return}S.cd=JSON.parse(UNDO);UNDO='';save();rt()};
+$('kl').addEventListener('pointerdown',e=>{const h=e.target.closest('.hd');if(!h)return;DR=h.closest('li');DR.style.opacity='.5';try{h.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault()});
+$('kl').addEventListener('pointermove',e=>{if(!DR)return;const o=document.elementFromPoint(e.clientX,e.clientY),li=o&&o.closest?o.closest('#kl li'):null;if(li&&li!==DR){const r=li.getBoundingClientRect();li.parentNode.insertBefore(DR,e.clientY<r.top+r.height/2?li:li.nextSibling)}});
+const dropEnd=()=>{if(!DR)return;DR.style.opacity='';DR=null;const C=CD(),m=new Map(C.tasks.map(t=>[String(t.id),t])),nw=[...$('kl').children].map(l=>m.get(l.dataset.id)).filter(Boolean);C.tasks.forEach(t=>{if(!nw.includes(t))nw.push(t)});UNDO=JSON.stringify(S.cd);C.tasks=nw;save();rt()};
+$('kl').addEventListener('pointerup',dropEnd);$('kl').addEventListener('pointercancel',dropEnd);
+$('kl').addEventListener('click',e=>{const b=e.target.closest('[data-kedit]');if(!b)return;const t=CD().tasks.find(x=>String(x.id)===b.dataset.kedit);if(!t)return;if(t.run){popup('Pause '+esc(t.name)+' before editing it.');return}const d=t.at?new Date(t.at):null,q=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');popupHTML('<div><b>Edit task</b></div><div class="rb" style="display:grid;gap:8px"><input id="en" value="'+q(t.name)+'" aria-label="Task name"><input id="em" type="number" min="1" value="'+Math.max(1,Math.round(t.ms/6e4))+'" aria-label="Minutes"><input id="ea" type="datetime-local" value="'+(d?iso(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes()):'')+'" aria-label="Start time"><label><input type="checkbox" id="es"'+(t.strict?' checked':'')+'>Must start on time</label><button class="p" data-esave="'+t.id+'">Save</button><button data-close="1">Cancel</button></div>')});
+$('al').addEventListener('click',e=>{const b=e.target.closest('[data-esave]');if(!b)return;const C=CD(),t=C.tasks.find(x=>String(x.id)===b.dataset.esave),now=Date.now(),nm=$('en').value.trim(),mm=parseFloat($('em').value);if(!t||!nm||!(mm>0))return;const ms=mm*6e4,g=C.goal;if(g&&planSum(now)-t.ms+ms>g.end-now+1000){popup('That longer time does not fit in the time left.');return}UNDO=JSON.stringify(S.cd);const av=$('ea').value,at=av?new Date(av).getTime():null;if(at!==t.at){t.missed=false;t.warned=false}t.name=nm;t.ms=ms;t.at=at;t.strict=!!(at&&$('es').checked);save();$('al').hidden=true;rt()});
+$('tvb').onclick=()=>{TV=!TV;$('tvb').textContent=TV?'Showing: today only (tap for all)':'Showing: all tasks (tap for Today)';rt()};
+$('gline').value=S.green||'';
+$('bshow').onclick=()=>{const t=JSON.stringify(S);$('bk').value=t;$('bk').select();try{navigator.clipboard.writeText(t).then(()=>{$('bmsg').textContent='Backup code copied. Paste it into the other copy and press Load from code.'},()=>{$('bmsg').textContent='Select the code above and copy it.'})}catch(e){$('bmsg').textContent='Select the code above and copy it.'}};
+$('bload').onclick=()=>{try{const o=JSON.parse($('bk').value);if(!o||!Array.isArray(o.tx))throw 0;S=Object.assign({start:0,tx:[],bills:[],rec:[],limit:null,green:null,orange:null},o);save();$('start').value=S.start;$('limit').value=S.limit||'';$('gline').value=S.green||'';$('oline').value=S.orange||'';render();$('bmsg').textContent='Data loaded.'}catch(e){$('bmsg').textContent='That code isn’t valid. Copy the whole backup code and try again.'}};$('oline').value=S.orange||'';
+$('gf').onsubmit=e=>{e.preventDefault();const g=parseFloat($('gline').value),o=parseFloat($('oline').value);S.green=g>0?g:null;S.orange=o>0?o:null;save();render()};
+$('gclear').onclick=()=>{S.green=S.orange=null;$('gline').value=$('oline').value='';save();render()};
+render();
+</script>
+<form id="rl" style="display:flex;gap:8px;flex-wrap:wrap;margin:24px 12px calc(16px + env(safe-area-inset-bottom,0px))"><input id="rlu" type="url" placeholder="Paste a tracker link to open it, or leave empty to reload" aria-label="Link to open" style="flex:1;min-width:200px"><button class="p" type="submit">Reload</button></form>
+<script>document.getElementById('rl').onsubmit=function(e){e.preventDefault();var i=document.getElementById('rlu'),v=i.value.trim();if(!v){location.reload();return}var u;try{u=new URL(v)}catch(x){i.value='';i.placeholder='That is not a valid link';return}if(u.protocol!=='https:'){i.value='';i.placeholder='Links must start with https://';return}try{(window.top||window).location.href=u.href}catch(x){window.open(u.href,'_blank','noopener')}};</script>
+<div id="lk" style="margin:0 12px 24px"><button type="button" id="lkb">Make a sync link</button>
+<div style="color:var(--mute);font-size:.85rem;margin:6px 0">Press the button and copy the link. On the device that is behind, paste it into the bar above and press Reload. That device will take on this device's data. Only you can use the link, because it works only when you are signed in to your account.</div>
+<input id="lko" readonly placeholder="Your link will appear here" style="width:100%" aria-label="Sync link"><button type="button" id="lkc" style="margin-top:6px">Copy link</button> <span id="lkm" style="color:var(--mute);font-size:.85rem"></span><div style="margin-top:10px"><button type="button" id="lkr">Undo last sync on this device</button></div></div>
+<script>(function(){var o=document.getElementById('lko'),m=document.getElementById('lkm');
+document.getElementById('lkb').onclick=async function(){if(!SYNC){m.textContent='Sync only works on the online page. Open the artifact link and try again.';return}
+try{var c=Math.random().toString(36).slice(2,10);while(c.length<8)c+='a';save();await SYNC.db.collection('data/users/'+SYNC.uid).doc('link-'+c).set(JSON.parse(JSON.stringify(S)));o.value='https://claude.ai/artifact/7yvFxJbQRvD7xpvMQXEpuS#sync-'+c;m.textContent='Link ready. Tap Copy link.'}catch(e){m.textContent='Could not make the link. Try again.'}};
+document.getElementById('lkr').onclick=function(){var b=null;try{b=localStorage.getItem('fin-v1-bak')}catch(e){}if(!b){m.textContent='No earlier copy is stored on this device.';return}if(!SYNC){m.textContent='Sync only works on the online page.';return}try{SYNC.apply(JSON.parse(b));S._u=Date.now();save();m.textContent='Restored the data this device had before its last sync.'}catch(e){m.textContent='Could not restore.'}};
+document.getElementById('lkc').onclick=function(){if(!o.value){m.textContent='Make a link first.';return}function ok(){m.textContent='Copied.'}function fb(){o.select();try{document.execCommand('copy');ok()}catch(e){m.textContent='Select the link and copy it by hand.'}}
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(o.value).then(ok,fb)}else fb()}})();</script>
+<script>document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{t2tick();rt()}catch(e){}}});</script>
+</body>
+</html>
